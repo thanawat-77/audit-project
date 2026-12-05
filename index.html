@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1f2328;--muted:#5b6470;--line:#d9dde3;--accent:#1f4e78;--ok:#1a7f37;--warn:#b45309;--bad:#c62828;--hl:#fff3a3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Sarabun","Leelawadee UI","Tahoma",system-ui,sans-serif;font-size:14px}
+header.app{background:var(--accent);color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header.app h1{font-size:18px;margin:0 12px 0 0}
+header.app .sp{flex:1}
+header.app button,header.app label.btn{background:#fff;color:var(--accent);border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+nav.tabs{display:flex;gap:2px;flex-wrap:wrap;padding:0 12px;background:#e8ebef;border-bottom:1px solid var(--line)}
+nav.tabs button{border:0;background:none;padding:10px 12px;font:inherit;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
+nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+main{padding:16px;max-width:1280px;margin:0 auto}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+input,select,textarea{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--text)}
+button{font:inherit;padding:6px 12px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:5px;cursor:pointer}
+button.sec{background:#fff;color:var(--accent)}button.danger{background:#fff;color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f2f5;font-weight:600;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f4}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.msg{padding:8px 10px;border-radius:6px;margin:8px 0}.msg.ok{background:#e7f5ec}.msg.bad{background:#fdecec}.msg.warn{background:#fff4e5}
+mark{background:var(--hl);padding:0 2px}
+a.amt,a.nref{color:inherit;text-decoration:none;border-bottom:1px dotted var(--accent);cursor:pointer}
+/* ---- statements & notes: styled after the Workshop-1 PDF (A4 page, header top / signature bottom) ---- */
+.stmt,.npage{font-family:"Sarabun",serif;color:#000;background:#fff;width:210mm;max-width:100%;min-height:297mm;margin:0 auto 18px;padding:16mm 18mm 14mm;border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;flex-direction:column;font-size:13.5px;line-height:1.55}
+.stmt .hd,.npage .hd{text-align:center;font-weight:700;line-height:1.6;font-size:14.5px}
+.stmt .unit{text-align:right;font-weight:700;margin:14px 0 0;padding-bottom:3px;border-bottom:1px solid #000}
+.stmt table{width:100%;border-collapse:collapse;margin-top:4px}
+.stmt table td,.stmt table th{border:0;padding:1.5px 4px;background:none;font-weight:400;position:static}
+.stmt thead th{font-weight:700;text-align:center;padding-top:6px;vertical-align:bottom}
+.stmt thead th.u span{display:inline-block;min-width:88%;border-bottom:1px solid #000;padding-bottom:1px}
+.stmt td.c{text-align:center}
+.stmt td.l0{padding-left:0}.stmt td.l1{padding-left:14px}.stmt td.l2{padding-left:40px}.stmt td.l3{padding-left:62px}
+.stmt tr.h td{font-weight:700}
+.stmt tr.sub td.n span{display:block;border-top:1px solid #000;padding-top:1px}
+.stmt tr.grand td{font-weight:700}
+.stmt tr.grand td.n span{display:block;border-top:1px solid #000;border-bottom:3px double #000;padding:1px 0}
+.stmt tr.bold td{font-weight:700}
+.stmt td.n{width:118px}.stmt td.nt{width:64px;text-align:center}
+.stmt .after{margin-top:12px}
+.stmt .foot,.npage .foot{margin-top:auto;padding-top:24px;text-align:center;line-height:2}
+.stmt .foot .approve{margin-bottom:22px}
+.stmt .sign,.npage .sign{text-align:center}
+.npage .hd{border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:10px}
+.note{margin-bottom:14px;page-break-inside:avoid;break-inside:avoid}
+.note h3{font-size:13.5px;font-weight:700;margin:12px 0 4px}
+.note .txt{min-height:1.4em;padding:2px 4px 2px 22px;border:1px dashed transparent;border-radius:4px;line-height:1.75;text-indent:28px}
+.note .txt:focus{border-color:var(--accent);outline:none;background:#fafcff}
+.note .unitn{text-align:right;margin:4px 0 0;max-width:560px;margin-left:auto}
+.note table.nt{width:auto;min-width:72%;max-width:560px;margin-left:auto;border-collapse:collapse}
+.note table.nt td,.note table.nt th{border:0;background:none;padding:1.5px 6px;font-weight:400;position:static}
+.note table.nt th{text-align:right}.note table.nt th span{display:inline-block;min-width:96px;border-bottom:1px solid #000;text-align:center}
+.note table.nt td.n{width:118px}
+.note table.nt td.lab{padding-left:10px}.note table.nt td.lab.less{padding-left:26px}
+.note table.nt tr.tot td.n span{display:block;border-top:1px solid #000;border-bottom:3px double #000;padding:1px 0}
+.npage .notes-body{flex:1}
+.small{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fafbfc}
+.kpi b{display:block;font-size:18px}
+#banner{position:sticky;top:0;z-index:5}
+dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%}
+@media (max-width:700px){main{padding:10px}.stmt{padding:16px 12px}}
+@media print{
+  header.app,nav.tabs,.noprint,#banner{display:none!important}
+  body{background:#fff;font-size:13px}main{padding:0;max-width:none}
+  section.view{display:none!important}section.view.print{display:block!important}
+  .card{border:0;padding:0}
+  .stmt{border:0;box-shadow:none;margin:0;padding:0 2mm;width:auto;min-height:265mm;page-break-after:always;break-after:page}
+  .npage{border:0;box-shadow:none;margin:0;padding:0;width:auto;min-height:0;display:block}
+  table.pg{width:100%;border-collapse:collapse}table.pg>thead{display:table-header-group}table.pg>tfoot{display:table-footer-group}
+  .npage .foot.screen{display:none}
+  a.amt,a.nref{border:0!important;color:#000!important}
+  .note .txt{border:0!important}
+  table{page-break-inside:auto}tr{page-break-inside:avoid;break-inside:avoid}thead{display:table-header-group}
+  .note{page-break-inside:avoid;break-inside:avoid}
+  mark{background:#fff3a3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4 portrait;margin:15mm}
+}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>Audit Project</h1>
+  <span id="hdrCo" class="small" style="color:#dfe7f0"></span>
+  <span class="sp"></span>
+  <button id="btnSave" title="บันทึกงานเป็นไฟล์ .json">บันทึกงาน (.json)</button>
+  <label class="btn">เปิดงาน (.json)<input id="fileJson" type="file" accept=".json,application/json" hidden></label>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div id="banner"></div>
+<main>
+<!-- ข้อมูลกิจการ -->
+<section class="view" id="v-company">
+  <div class="card"><h2>ข้อมูลกิจการ</h2>
+    <div class="grid2">
+      <label>ชื่อบริษัท<input id="coName" placeholder="เช่น บริษัท ตัวอย่าง จำกัด"></label>
+      <label>วันสิ้นรอบบัญชี<input id="coEnd" type="date"></label>
+      <label>ที่อยู่สำนักงานใหญ่<input id="coAddr"></label>
+      <label>ประเภทธุรกิจ / วัตถุประสงค์หลัก<input id="coBiz"></label>
+    </div>
+    <p class="small">ข้อมูลนี้ใช้ในหัวงบและหมายเหตุประกอบงบ ช่องที่เว้นว่างจะแสดงเป็น [รอข้อมูล] ในหมายเหตุ · ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์นี้เท่านั้น ไม่มีการส่งออกไปที่ใด</p>
+  </div>
+</section>
+<!-- นำเข้า -->
+<section class="view" id="v-import">
+  <div class="card"><h2>1) นำเข้างบทดลอง (.xlsx / .csv)</h2>
+    <div class="row"><label>เลือกไฟล์<input id="fileTB" type="file" accept=".xlsx,.xls,.csv"></label></div>
+    <div id="tbSetup"></div>
+  </div>
+  <div class="card"><h2>2) นำเข้า Mapping (คอลัมน์ รหัสบัญชี และ รายการในงบ)</h2>
+    <div class="row"><label>เลือกไฟล์<input id="fileMap" type="file" accept=".xlsx,.xls,.csv"></label></div>
+    <div id="mapResult"></div>
+  </div>
+  <div class="card"><h2>3) บัญชีที่ยังไม่มีรายการในงบ</h2><div id="unmapped"></div></div>
+</section>
+<!-- TB -->
+<section class="view" id="v-tb"><div class="card"><h2>งบทดลอง</h2><div id="tbChecks"></div><div id="tbTable"></div></div></section>
+<!-- ADJ -->
+<section class="view" id="v-adj">
+  <div class="card"><h2>ร่าง RJE จาก Mapping (ต้องกด รับ ก่อนจึงรวมในยอด)</h2><div id="rjeDrafts"></div></div>
+  <div class="card"><h2>รายการปรับปรุง (AJE) และจัดประเภทใหม่ (RJE)</h2>
+    <div class="row noprint"><button id="btnNewAdj">+ เพิ่มรายการ</button></div>
+    <div id="adjList"></div>
+  </div>
+</section>
+<!-- Leadsheet -->
+<section class="view" id="v-lead"><div class="card"><h2>Leadsheet</h2>
+  <div class="row noprint"><label>รายการในงบ<select id="leadSel"></select></label></div>
+  <div id="leadBody"></div></div></section>
+<!-- Statements -->
+<section class="view" id="v-fs">
+  <div class="card noprint"><div class="row"><button id="btnPrintFS">พิมพ์งบการเงิน / บันทึก PDF</button><span id="fsCheck"></span></div></div>
+  <div id="fsBody"></div>
+</section>
+<!-- Notes -->
+<section class="view" id="v-notes">
+  <div class="card noprint"><div class="row"><button id="btnPrintNotes">พิมพ์หมายเหตุ / บันทึก PDF</button><span id="pendCount"></span><button class="sec" id="btnResetNotes" title="คืนข้อความมาตรฐานทั้งหมด">คืนข้อความมาตรฐาน</button></div>
+  <p class="small">คลิกที่ข้อความเพื่อแก้ไข จุด [รอข้อมูล: ...] จะเน้นสีหลังออกจากช่อง ตารางตัวเลขคำนวณจาก TB หลังปรับปรุง</p></div>
+  <div id="notesBody" class="npage"></div>
+</section>
+<!-- Planning -->
+<section class="view" id="v-plan"><div id="planBody"></div></section>
+<!-- Sampling -->
+<section class="view" id="v-samp"><div id="sampBody"></div></section>
+</main>
+
+<dialog id="dlgAdj"><form method="dialog" id="adjForm"></form></dialog>
+
+<script>
+"use strict";
+/* ============================================================
+   Audit Project — single-file, runs fully in the browser.
+   No client data is embedded here: data enters only via the import buttons.
+   ============================================================ */
+const APP_ID = "audit-project", APP_VER = 1;
+// รายการย่อ DBD 2566 (ลำดับเดียวกับชีตงบใน draft-fs-2568.xlsx)
+const LINES = [
+ ["เงินสดและรายการเทียบเท่าเงินสด","สินทรัพย์หมุนเวียน","D"],
+ ["ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น","สินทรัพย์หมุนเวียน","D"],
+ ["เงินให้กู้ยืมระยะสั้น","สินทรัพย์หมุนเวียน","D"],
+ ["สินค้าคงเหลือ","สินทรัพย์หมุนเวียน","D"],
+ ["สินทรัพย์หมุนเวียนอื่น","สินทรัพย์หมุนเวียน","D"],
+ ["เงินฝากธนาคารที่มีภาระค้ำประกัน","สินทรัพย์ไม่หมุนเวียน","D"],
+ ["ที่ดิน อาคารและอุปกรณ์","สินทรัพย์ไม่หมุนเวียน","D"],
+ ["สินทรัพย์ไม่มีตัวตน","สินทรัพย์ไม่หมุนเวียน","D"],
+ ["สินทรัพย์ไม่หมุนเวียนอื่น","สินทรัพย์ไม่หมุนเวียน","D"],
+ ["เงินเบิกเกินบัญชีและเงินกู้ยืมระยะสั้นจากสถาบันการเงิน","หนี้สินหมุนเวียน","C"],
+ ["เจ้าหนี้การค้าและเจ้าหนี้หมุนเวียนอื่น","หนี้สินหมุนเวียน","C"],
+ ["ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี","หนี้สินหมุนเวียน","C"],
+ ["เงินกู้ยืมระยะสั้น","หนี้สินหมุนเวียน","C"],
+ ["หนี้สินหมุนเวียนอื่น","หนี้สินหมุนเวียน","C"],
+ ["เงินกู้ยืมระยะยาว","หนี้สินไม่หมุนเวียน","C"],
+ ["ประมาณการหนี้สินสำหรับผลประโยชน์พนักงาน","หนี้สินไม่หมุนเวียน","C"],
+ ["ทุนที่ออกและชำระแล้ว","ส่วนของผู้ถือหุ้น","C"],
+ ["กำไร (ขาดทุน) สะสม","ส่วนของผู้ถือหุ้น","C"],
+ ["รายได้จากการขาย","รายได้","C"],
+ ["รายได้จากการให้บริการ","รายได้","C"],
+ ["รายได้อื่น","รายได้","C"],
+ ["ต้นทุนขาย","ค่าใช้จ่าย","D"],
+ ["ต้นทุนการให้บริการ","ค่าใช้จ่าย","D"],
+ ["ค่าใช้จ่ายในการขาย","ค่าใช้จ่าย","D"],
+ ["ค่าใช้จ่ายในการบริหาร","ค่าใช้จ่าย","D"],
+ ["ค่าใช้จ่ายอื่น","ค่าใช้จ่าย","D"],
+ ["ต้นทุนทางการเงิน","ค่าใช้จ่าย","D"],
+ ["ภาษีเงินได้","ค่าใช้จ่าย","D"],
+].map(([name,cat,nat])=>({name,cat,nat}));
+const NET_LINE = "พักหักกลบ: กำไร (ขาดทุน) จากอัตราแลกเปลี่ยน"; // สุทธิกำไร → รายได้อื่น, สุทธิขาดทุน → ค่าใช้จ่ายในการบริหาร
+const LINE_NAMES = LINES.map(l=>l.name);
+const ALL_TARGETS = [...LINE_NAMES, NET_LINE];
+const CAT = Object.fromEntries(LINES.map(l=>[l.name,l.cat]));
+const PL_CATS = ["รายได้","ค่าใช้จ่าย"];
+const RE_LINE = "กำไร (ขาดทุน) สะสม", CAP_LINE = "ทุนที่ออกและชำระแล้ว";
+const ASSERTIONS = ["มีอยู่จริง","ครบถ้วน","ถูกต้อง","ตัดยอด"];
+const LEVELS = ["ต่ำ","กลาง","สูง"];
+const METHODS = {"สูง":"MUS 95%","กลาง":"MUS 90%","ต่ำ":"Analytical"};
+const METHOD_OPTS = ["MUS 95%","MUS 90%","MUS 80%","Random","Key items","Analytical"];
+const CF = {"95":3.0,"90":2.3,"80":1.6};
+
+let S = newState();
+let tbWB = null, tbFileName = "", GL = null;
+function newState(){return{app:APP_ID,version:APP_VER,company:{name:"",yearEnd:"",address:"",business:""},
+  tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},notesText:{},
+  planning:{benchmark:"",pct:"",pmPct:75,cttPct:5,reason:"",saved:false,manualSig:{},sigReason:{},romm:{},irReason:{}},
+  sampling:{}};}
+
+/* ---------------- utils ---------------- */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const r2 = v=>Math.round((+v||0)*100)/100;
+function fmt(v){v=r2(v);if(Math.abs(v)<0.005)return"-";const s=Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});return v<0?`(${s})`:s;}
+function num(x){if(x==null||x==="")return 0;if(typeof x==="number")return x;let s=String(x).trim().replace(/,/g,"");let neg=/^\(.*\)$/.test(s);s=s.replace(/[()]/g,"");const v=parseFloat(s);return isNaN(v)?0:(neg?-v:v);}
+const TH_MONTHS=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+function thDate(iso){if(!iso)return"[รอข้อมูล: วันสิ้นรอบบัญชี]";const d=new Date(iso+"T00:00:00");return`${d.getDate()} ${TH_MONTHS[d.getMonth()]} พ.ศ. ${d.getFullYear()+543}`;}
+function yLabel(y){if(y==="cur")return S.tb.curLabel||(S.company.yearEnd?String(new Date(S.company.yearEnd).getFullYear()+543):"ปีปัจจุบัน");return S.tb.pyLabel||(S.company.yearEnd?String(new Date(S.company.yearEnd).getFullYear()+542):"ปีก่อน");}
+function hlPending(text){return esc(text).replace(/\[รอข้อมูล[^\]]*\]/g,m=>`<mark>${m}</mark>`);}
+function banner(html,cls="ok",ms=6000){const b=$("#banner");b.innerHTML=`<div class="msg ${cls}" style="margin:0 16px">${html}</div>`;if(ms)setTimeout(()=>{if(b.innerHTML.includes(html.slice(0,20)))b.innerHTML=""},ms);}
+function hashSeed(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}return()=>{h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return(h^=h>>>16)>>>0;};}
+function rng(seed){let a=hashSeed(String(seed))();return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+
+/* ---------------- tabs ---------------- */
+const TABS=[["company","ข้อมูลกิจการ"],["import","นำเข้า & จับคู่"],["tb","TB"],["adj","ADJ"],["lead","Leadsheet"],["fs","งบการเงิน"],["notes","หมายเหตุ"],["plan","วางแผน"],["samp","Sampling"]];
+let curTab="company";
+function showTab(t){curTab=t;document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+t));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));render();}
+$("#tabs").innerHTML=TABS.map(([k,v])=>`<button data-t="${k}">${v}</button>`).join("");
+$("#tabs").addEventListener("click",e=>{const t=e.target.dataset.t;if(t)showTab(t);});
+
+/* ---------------- computation ---------------- */
+function accMap(){const m={};for(const a of S.tb.accounts)m[a.code]=a;return m;}
+function adjByAcct(y){const m={};for(const e of S.adj){if(e.year!==y)continue;for(const l of e.lines){if(!l.code)continue;m[l.code]=(m[l.code]||0)+num(l.dr)-num(l.cr);}}return m;}
+function adjByLine(y){const m={};for(const e of S.adj){if(e.year!==y)continue;for(const l of e.lines){if(l.code||!l.line)continue;m[l.line]=(m[l.line]||0)+num(l.dr)-num(l.cr);}}return m;}
+function compute(){
+  const out={lines:{},before:{cur:{},py:{}},adjL:{cur:{},py:{}}};
+  for(const y of ["cur","py"]){
+    const aa=adjByAcct(y), al=adjByLine(y), L={},B={},A={};
+    for(const n of ALL_TARGETS){L[n]=0;B[n]=0;A[n]=0;}
+    for(const a of S.tb.accounts){const t=S.mapping[a.code];if(!t)continue;const b=y==="cur"?a.cur:a.py;B[t]+=b;A[t]+=(aa[a.code]||0);L[t]+=b+(aa[a.code]||0);}
+    for(const [t,v] of Object.entries(al)){if(t in L){L[t]+=v;A[t]+=v;}}
+    // netting line
+    const nv=L[NET_LINE]||0; if(nv<0)L["รายได้อื่น"]+=nv; else L["ค่าใช้จ่ายในการบริหาร"]+=nv;
+    out.lines[y]=L;out.before[y]=B;out.adjL[y]=A;
+  }
+  const st={};
+  for(const y of ["cur","py"]){
+    const L=out.lines[y];const g=n=>L[n]||0;
+    const s={};
+    s.rev=-(g("รายได้จากการขาย")+g("รายได้จากการให้บริการ")+g("รายได้อื่น"));
+    s.exp=g("ต้นทุนขาย")+g("ต้นทุนการให้บริการ")+g("ค่าใช้จ่ายในการขาย")+g("ค่าใช้จ่ายในการบริหาร")+g("ค่าใช้จ่ายอื่น");
+    s.ebit=s.rev-s.exp;s.pbt=s.ebit-g("ต้นทุนทางการเงิน");s.np=s.pbt-g("ภาษีเงินได้");
+    s.ca=LINES.filter(l=>l.cat==="สินทรัพย์หมุนเวียน").reduce((t,l)=>t+g(l.name),0);
+    s.nca=LINES.filter(l=>l.cat==="สินทรัพย์ไม่หมุนเวียน").reduce((t,l)=>t+g(l.name),0);
+    s.ta=s.ca+s.nca;
+    s.cl=-LINES.filter(l=>l.cat==="หนี้สินหมุนเวียน").reduce((t,l)=>t+g(l.name),0);
+    s.ncl=-LINES.filter(l=>l.cat==="หนี้สินไม่หมุนเวียน").reduce((t,l)=>t+g(l.name),0);
+    s.tl=s.cl+s.ncl;s.cap=-g(CAP_LINE);s.reOpen=-g(RE_LINE);s.reEnd=s.reOpen+s.np;s.te=s.cap+s.reEnd;s.tle=s.tl+s.te;
+    s.diff=r2(s.ta-s.tle);
+    const tb=S.tb.accounts.reduce((t,a)=>t+(y==="cur"?a.cur:a.py),0);s.tbSum=r2(tb);
+    st[y]=s;
+  }
+  out.st=st;return out;
+}
+function lineAccounts(name){return S.tb.accounts.filter(a=>S.mapping[a.code]===name);}
+function isPL(n){return PL_CATS.includes(CAT[n]);}
+function shown(n,v){return CAT[n]&&(LINES.find(l=>l.name===n).nat==="C")?-v:v;}
+
+/* ---------------- company ---------------- */
+for(const [id,k] of [["coName","name"],["coEnd","yearEnd"],["coAddr","address"],["coBiz","business"]]){
+  $("#"+id).addEventListener("input",e=>{S.company[k]=e.target.value;$("#hdrCo").textContent=S.company.name;});}
+function renderCompany(){$("#coName").value=S.company.name;$("#coEnd").value=S.company.yearEnd;$("#coAddr").value=S.company.address;$("#coBiz").value=S.company.business;$("#hdrCo").textContent=S.company.name;}
+
+/* ---------------- TB import ---------------- */
+$("#fileTB").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;await loadTBFile(await f.arrayBuffer(),f.name);e.target.value="";});
+async function loadTBFile(ab,name){
+  tbWB=XLSX.read(ab,{type:"array",cellDates:true});tbFileName=name;
+  const years=tbWB.SheetNames.filter(n=>/^\d{4}$/.test(n.trim())).sort((a,b)=>b-a);
+  const cur=years[0]||tbWB.SheetNames[0], py=years[1]||"";
+  renderTBSetup(cur,py);
+}
+function sheetRows(n){return XLSX.utils.sheet_to_json(tbWB.Sheets[n],{header:1,raw:true,defval:""});}
+function headerIdx(rows){for(let i=0;i<Math.min(rows.length,15);i++){const c=rows[i].filter(v=>typeof v==="string"&&v.trim()).length;if(c>=2)return i;}return 0;}
+function guess(h,re){const i=h.findIndex(x=>re.test(String(x)));return i;}
+function renderTBSetup(cur,py){
+  const opts=(sel)=>tbWB.SheetNames.map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("");
+  $("#tbSetup").innerHTML=`<div class="row" style="margin-top:8px">
+   <label>ชีตปีปัจจุบัน<select id="tbCur">${opts(cur)}</select></label>
+   <label>ชีตปีเปรียบเทียบ<select id="tbPy"><option value="">(ไม่มี)</option>${opts(py)}</select></label></div>
+   <div id="tbCols"></div><div id="tbPrev"></div>
+   <div class="row" style="margin-top:8px"><button id="btnDoTB">นำเข้า TB</button></div>`;
+  $("#tbCur").onchange=$("#tbPy").onchange=renderTBCols;$("#btnDoTB").onclick=doImportTB;renderTBCols();
+}
+function colSel(id,h,def,allowNone){return`<label>${id.label}<select id="${id.id}">${allowNone?'<option value="-1">(ไม่ใช้)</option>':""}${h.map((x,i)=>`<option value="${i}" ${i===def?"selected":""}>${esc(x||("คอลัมน์ "+(i+1)))}</option>`).join("")}</select></label>`;}
+function renderTBCols(){
+  const rows=sheetRows($("#tbCur").value);const hi=headerIdx(rows);const h=rows[hi]||[];
+  const gc=guess(h,/เลขที่บัญชี|รหัส|code/i),gn=guess(h,/ชื่อ|name/i),gd=guess(h,/เดบิต|debit|dr\b/i),gk=guess(h,/เครดิต|credit|cr\b/i);
+  $("#tbCols").innerHTML=`<p class="small">แถวหัวตาราง: แถวที่ ${hi+1} · ตรวจและเลือกคอลัมน์ให้ถูกต้องก่อนนำเข้า (ยอด = เดบิต − เครดิต หรือใช้คอลัมน์ยอดเดียว)</p><div class="row">
+   ${colSel({id:"cCode",label:"รหัสบัญชี"},h,gc)}${colSel({id:"cName",label:"ชื่อบัญชี"},h,gn)}
+   ${colSel({id:"cDr",label:"เดบิต"},h,gd,true)}${colSel({id:"cCr",label:"เครดิต"},h,gk,true)}${colSel({id:"cAmt",label:"หรือ คอลัมน์ยอดเดียว"},h,-1,true)}</div>`;
+  ["cCode","cName","cDr","cCr","cAmt"].forEach(i=>$("#"+i).onchange=renderTBPrev);renderTBPrev();
+}
+function readTB(sheet){
+  const rows=sheetRows(sheet);const hi=headerIdx(rows);const c=+$("#cCode").value,n=+$("#cName").value,d=+$("#cDr").value,k=+$("#cCr").value,m=+$("#cAmt").value;
+  const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[c]??"").trim();if(!code)continue;
+    const amt=m>=0?num(r[m]):(d>=0?num(r[d]):0)-(k>=0?num(r[k]):0);out.push({code,name:String(r[n]??"").trim(),amt:r2(amt),row:i+1});}
+  return out;
+}
+function renderTBPrev(){const rows=readTB($("#tbCur").value).slice(0,8);
+  $("#tbPrev").innerHTML=`<p class="small">ตัวอย่าง 8 แถวแรกของชีต ${esc($("#tbCur").value)}</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอด</th></tr>${rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${fmt(r.amt)}</td></tr>`).join("")}</table>`;}
+function doImportTB(){
+  const cs=$("#tbCur").value,ps=$("#tbPy").value;const cur=readTB(cs),py=ps?readTB(ps):[];
+  const m=new Map();for(const r of cur)m.set(r.code,{code:r.code,name:r.name,cur:r.amt,py:0,dupCur:m.has(r.code)});
+  for(const r of py){if(m.has(r.code)){const a=m.get(r.code);a.py=r2(a.py+r.amt);if(a._pySeen)a.dupPy=true;a._pySeen=true;}else m.set(r.code,{code:r.code,name:r.name,cur:0,py:r.amt,_pySeen:true});}
+  const dupCodes=[...new Set(cur.map(r=>r.code).filter((c,i,a)=>a.indexOf(c)!==i))];
+  S.tb={curLabel:/^\d{4}$/.test(cs)?cs:"",pyLabel:/^\d{4}$/.test(ps)?ps:"",accounts:[...m.values()].map(a=>({code:a.code,name:a.name,cur:r2(a.cur),py:r2(a.py)})),source:tbFileName,dupCodes};
+  banner(`นำเข้า TB แล้ว ${S.tb.accounts.length} บัญชี (ปีปัจจุบัน: ${esc(cs)}${ps?` · ปีเปรียบเทียบ: ${esc(ps)}`:""})`);render();
+}
+
+/* ---------------- Mapping import ---------------- */
+$("#fileMap").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;loadMappingFile(await f.arrayBuffer(),f.name);e.target.value="";});
+function loadMappingFile(ab,name){
+  const wb=XLSX.read(ab,{type:"array"});const sn=wb.SheetNames.find(n=>/mapping/i.test(n))||wb.SheetNames[0];
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
+  let hi=rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>String(v).trim()==="รายการในงบ"));
+  if(hi<0){$("#mapResult").innerHTML=`<div class="msg bad">ไม่พบคอลัมน์ "รหัสบัญชี" และ "รายการในงบ" ในชีต ${esc(sn)}</div>`;return;}
+  const h=rows[hi].map(v=>String(v).trim());const ci=h.indexOf("รหัสบัญชี"),li=h.indexOf("รายการในงบ"),ni=h.indexOf("ชื่อบัญชี");
+  const yearCols=h.map((x,i)=>{const m=/ยอด\s*(\d{4})/.exec(x);return m?{i,y:m[1]}:null;}).filter(Boolean);
+  const codes=new Set(S.tb.accounts.map(a=>a.code));const mapping={},bad=[],drafts={};let n=0,skipped=0;
+  for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[ci]??"").trim();if(!code){skipped++;continue;}const line=String(r[li]??"").trim();
+    if(codes.has(code)){if(ALL_TARGETS.includes(line)){mapping[code]=line;n++;}else bad.push({code,line,row:i+1});continue;}
+    // not a TB account → RJE draft
+    for(const yc of yearCols){const v=num(r[yc.i]);if(!v)continue;const y=yc.y===S.tb.curLabel?"cur":(yc.y===S.tb.pyLabel?"py":null);if(!y)continue;
+      const key=code+"|"+y;drafts[key]=drafts[key]||{code,year:y,desc:String(r[ni]??"").trim(),lines:[],row:i+1};
+      if(!ALL_TARGETS.includes(line)){bad.push({code,line,row:i+1});continue;}
+      drafts[key].lines.push({code:"",line,dr:v>0?r2(v):0,cr:v<0?r2(-v):0});}
+  }
+  S.mapping=Object.assign({},S.mapping,mapping);S.mappingSource=name+" / "+sn;
+  S.rjeDrafts=Object.values(drafts).filter(d=>d.lines.length);
+  $("#mapResult").innerHTML=`<div class="msg ok">จับคู่แล้ว ${n} บัญชี จากชีต ${esc(sn)} · ข้ามแถวที่ไม่มีรหัส ${skipped} แถว · ร่าง RJE ${S.rjeDrafts.length} รายการ</div>`+
+    (bad.length?`<div class="msg warn">แถวที่ชื่อรายการในงบไม่อยู่ในรายการย่อ DBD 2566 (ไม่ได้จับคู่ ให้เลือกเอง): ${bad.map(b=>`${esc(b.code)} → "${esc(b.line)}" (แถว ${b.row})`).join(", ")}</div>`:"");
+  render();
+}
+function renderUnmapped(){
+  const un=S.tb.accounts.filter(a=>!S.mapping[a.code]);
+  if(!S.tb.accounts.length){$("#unmapped").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';return;}
+  $("#unmapped").innerHTML=un.length?`<p class="small">เลือกรายการในงบเองสำหรับบัญชีต่อไปนี้ (โปรแกรมไม่เดาให้)</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ</th></tr>${un.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-map="${esc(a.code)}"><option value="">— เลือก —</option>${ALL_TARGETS.map(t=>`<option>${esc(t)}</option>`).join("")}</select></td></tr>`).join("")}</table>`:'<div class="msg ok">ทุกบัญชีมีรายการในงบแล้ว</div>';
+  $("#unmapped").querySelectorAll("select[data-map]").forEach(s=>s.onchange=()=>{if(s.value){S.mapping[s.dataset.map]=s.value;render();}});
+}
+
+/* ---------------- TB view ---------------- */
+function renderTB(){
+  if(!S.tb.accounts.length){$("#tbChecks").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';$("#tbTable").innerHTML="";return;}
+  const aa=adjByAcct("cur"),ap=adjByAcct("py");const C=compute();
+  const sc=r2(S.tb.accounts.reduce((t,a)=>t+a.cur,0)),sp=r2(S.tb.accounts.reduce((t,a)=>t+a.py,0));
+  const sa=r2(S.tb.accounts.reduce((t,a)=>t+a.cur+(aa[a.code]||0),0));
+  const dups=(S.tb.dupCodes||[]);const un=S.tb.accounts.filter(a=>!S.mapping[a.code]).length;
+  const chk=(ok,t)=>`<div class="msg ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`;
+  $("#tbChecks").innerHTML=chk(Math.abs(sc)<=1,`ยอดรวม ${yLabel("cur")} ก่อนปรับปรุง = ${fmt(sc)}`)+chk(Math.abs(sa)<=1,`ยอดรวม ${yLabel("cur")} หลังปรับปรุง = ${fmt(sa)}`)+
+    chk(Math.abs(sp)<=1,`ยอดรวม ${yLabel("py")} = ${fmt(sp)}`)+chk(!dups.length,dups.length?`รหัสซ้ำ: ${dups.join(", ")}`:"รหัสบัญชีไม่ซ้ำ")+chk(!un,un?`ยังไม่มีรายการในงบ ${un} บัญชี`:"ทุกบัญชีมีรายการในงบ");
+  $("#tbTable").innerHTML=`<div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>รายการในงบ</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ADJ ปีก่อน</th></tr></thead><tbody>${S.tb.accounts.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td>${esc(S.mapping[a.code]||"—")}</td><td class="n">${fmt(a.cur)}</td><td class="n">${fmt(aa[a.code]||0)}</td><td class="n">${fmt(a.cur+(aa[a.code]||0))}</td><td class="n">${fmt(a.py)}</td><td class="n">${fmt(ap[a.code]||0)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------------- ADJ ---------------- */
+function renderAdj(){
+  $("#rjeDrafts").innerHTML=S.rjeDrafts.length?`<table><tr><th>รหัส</th><th>ปี</th><th>รายการ</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>${S.rjeDrafts.map((d,i)=>{const dr=d.lines.reduce((t,l)=>t+num(l.dr),0),cr=d.lines.reduce((t,l)=>t+num(l.cr),0);const ok=Math.abs(dr-cr)<0.005;
+    return`<tr><td>${esc(d.code)}</td><td>${esc(yLabel(d.year))}</td><td>${d.lines.map(l=>`${esc(l.line)}: ${l.dr?"Dr "+fmt(l.dr):"Cr "+fmt(l.cr)}`).join("<br>")}</td><td class="n">${fmt(dr)}</td><td class="n">${fmt(cr)}</td><td>${ok?`<button data-acc="${i}">รับ</button>`:'<span class="bad">ไม่ดุล รับไม่ได้</span>'} <button class="danger" data-rej="${i}">ทิ้ง</button></td></tr>`;}).join("")}</table>`:'<p class="small">ไม่มีร่าง RJE (แถวใน Mapping ที่รหัสไม่มีใน TB จะกลายเป็นร่าง RJE)</p>';
+  $("#rjeDrafts").querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{const d=S.rjeDrafts.splice(+b.dataset.acc,1)[0];S.adj.push({id:Date.now()+Math.random(),no:d.code,type:"RJE",year:d.year,desc:d.desc||("จัดประเภทใหม่ "+d.code),lines:d.lines});render();});
+  $("#rjeDrafts").querySelectorAll("[data-rej]").forEach(b=>b.onclick=()=>{S.rjeDrafts.splice(+b.dataset.rej,1);render();});
+  const am=accMap();
+  $("#adjList").innerHTML=S.adj.length?`<table><tr><th>เลขที่</th><th>ประเภท</th><th>ปี</th><th>คำอธิบาย</th><th>บรรทัด</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>${S.adj.map((e,i)=>`<tr><td>${esc(e.no)}</td><td>${e.type}</td><td>${esc(yLabel(e.year))}</td><td>${esc(e.desc)}</td><td>${e.lines.map(l=>l.code?`${esc(l.code)} ${esc(am[l.code]?.name||"")}`:`[รายการในงบ] ${esc(l.line)}`).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.dr)).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.cr)).join("<br>")}</td><td class="noprint"><button class="sec" data-ed="${i}">แก้</button> <button class="danger" data-del="${i}">ลบ</button></td></tr>`).join("")}</table>`:'<p class="small">ยังไม่มีรายการ</p>';
+  $("#adjList").querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>openAdj(+b.dataset.ed));
+  $("#adjList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.adj.splice(+b.dataset.del,1);render();});
+}
+$("#btnNewAdj").onclick=()=>openAdj(-1);
+function openAdj(idx){
+  const e=idx>=0?JSON.parse(JSON.stringify(S.adj[idx])):{no:"",type:"AJE",year:"cur",desc:"",lines:[{code:"",line:"",dr:0,cr:0},{code:"",line:"",dr:0,cr:0}]};
+  const dl=`<datalist id="acctList">${S.tb.accounts.map(a=>`<option value="${esc(a.code)}">${esc(a.code)} ${esc(a.name)}</option>`).join("")}</datalist>`;
+  const draw=()=>{
+    $("#adjForm").innerHTML=`<h2>${idx>=0?"แก้":"เพิ่ม"}รายการปรับปรุง</h2>${dl}<div class="row">
+     <label>เลขที่<input id="aNo" value="${esc(e.no)}"></label><label>ประเภท<select id="aType"><option ${e.type==="AJE"?"selected":""}>AJE</option><option ${e.type==="RJE"?"selected":""}>RJE</option></select></label>
+     <label>ปีที่ปรับ<select id="aYear"><option value="cur" ${e.year==="cur"?"selected":""}>${esc(yLabel("cur"))} (ปีปัจจุบัน)</option><option value="py" ${e.year==="py"?"selected":""}>${esc(yLabel("py"))} (ปีก่อน/ยอดเปรียบเทียบ)</option></select></label>
+     <label style="flex:1">คำอธิบาย<input id="aDesc" value="${esc(e.desc)}"></label></div>
+     <table style="margin-top:8px"><tr><th>บัญชี (ค้นด้วยรหัสหรือชื่อ)</th><th>หรือ รายการในงบ (RJE เท่านั้น)</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>
+     ${e.lines.map((l,i)=>`<tr><td><input list="acctList" data-f="code" data-i="${i}" value="${esc(l.code)}" placeholder="รหัสบัญชี"></td>
+       <td><select data-f="line" data-i="${i}" ${e.type!=="RJE"?"disabled":""}><option value="">—</option>${ALL_TARGETS.map(t=>`<option ${t===l.line?"selected":""}>${esc(t)}</option>`).join("")}</select></td>
+       <td><input data-f="dr" data-i="${i}" value="${l.dr||""}" style="width:130px;text-align:right"></td><td><input data-f="cr" data-i="${i}" value="${l.cr||""}" style="width:130px;text-align:right"></td>
+       <td><button type="button" class="danger" data-rm="${i}">×</button></td></tr>`).join("")}</table>
+     <div class="row" style="margin-top:8px"><button type="button" class="sec" id="aAdd">+ บรรทัด</button><span id="aBal"></span><span style="flex:1"></span>
+     <button type="button" class="sec" id="aCancel">ยกเลิก</button><button type="button" id="aSave">บันทึก</button></div>`;
+    const bal=()=>{const dr=e.lines.reduce((t,l)=>t+num(l.dr),0),cr=e.lines.reduce((t,l)=>t+num(l.cr),0);const ok=Math.abs(dr-cr)<0.005&&dr>0;
+      $("#aBal").innerHTML=`เดบิต ${fmt(dr)} · เครดิต ${fmt(cr)} ${ok?'<span class="ok">ดุล</span>':'<span class="bad">ไม่ดุล</span>'}`;$("#aSave").disabled=!ok;return ok;};
+    $("#adjForm").querySelectorAll("[data-f]").forEach(inp=>inp.oninput=inp.onchange=()=>{const l=e.lines[+inp.dataset.i];const f=inp.dataset.f;
+      if(f==="code"){l.code=inp.value.trim();if(l.code)l.line="";}else if(f==="line"){l.line=inp.value;if(l.line)l.code="";}else l[f]=num(inp.value);bal();});
+    $("#adjForm").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{e.lines.splice(+b.dataset.rm,1);draw();});
+    $("#aType").onchange=()=>{e.type=$("#aType").value;if(e.type!=="RJE")e.lines.forEach(l=>l.line="");draw();};
+    $("#aYear").onchange=()=>e.year=$("#aYear").value;$("#aNo").oninput=()=>e.no=$("#aNo").value;$("#aDesc").oninput=()=>e.desc=$("#aDesc").value;
+    $("#aAdd").onclick=()=>{e.lines.push({code:"",line:"",dr:0,cr:0});draw();};
+    $("#aCancel").onclick=()=>$("#dlgAdj").close();
+    $("#aSave").onclick=()=>{if(!bal())return;const codes=new Set(S.tb.accounts.map(a=>a.code));
+      for(const l of e.lines){if(!l.code&&!l.line){alertMsg("ทุกบรรทัดต้องเลือกบัญชีหรือรายการในงบ");return;}if(l.code&&!codes.has(l.code)){alertMsg("ไม่พบรหัสบัญชี "+l.code+" ใน TB");return;}}
+      e.lines=e.lines.filter(l=>num(l.dr)||num(l.cr));if(!e.no){alertMsg("กรุณาใส่เลขที่");return;}
+      if(idx>=0)S.adj[idx]=e;else S.adj.push(Object.assign(e,{id:Date.now()+Math.random()}));$("#dlgAdj").close();render();};
+    bal();
+  };
+  draw();$("#dlgAdj").showModal();
+}
+function alertMsg(t){let m=$("#adjForm .msg");if(!m){m=document.createElement("div");$("#adjForm").prepend(m);}m.className="msg bad";m.textContent=t;}
+// programmatic API for scripted entry (used by tests): addAdj({no,type,year,desc,lines})
+function addAdj(e){const dr=e.lines.reduce((t,l)=>t+num(l.dr),0),cr=e.lines.reduce((t,l)=>t+num(l.cr),0);if(Math.abs(dr-cr)>=0.005)throw new Error("เดบิตไม่เท่าเครดิต");S.adj.push(Object.assign({id:Date.now()+Math.random()},e));render();}
+
+/* ---------------- Leadsheet ---------------- */
+function renderLead(focus){
+  const sel=$("#leadSel");const cur=focus||sel.value||LINE_NAMES[0];
+  sel.innerHTML=ALL_TARGETS.map(t=>`<option ${t===cur?"selected":""}>${esc(t)}</option>`).join("");sel.onchange=()=>renderLead();
+  const C=compute();const aa=adjByAcct("cur"),ap=adjByAcct("py"),al=adjByLine("cur"),alp=adjByLine("py");
+  const accs=lineAccounts(cur);const st=S.status[cur]||"ยังไม่ตรวจ";
+  let tb=0,ad=0,af=0,pv=0;
+  const rows=accs.map(a=>{const b=a.cur,j=aa[a.code]||0,f=b+j,p=a.py+(ap[a.code]||0);tb+=b;ad+=j;af+=f;pv+=p;const d=f-p;
+    return`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(b)}</td><td class="n">${fmt(j)}</td><td class="n">${fmt(f)}</td><td class="n">${fmt(p)}</td><td class="n">${fmt(d)}</td><td class="n">${p?((d/Math.abs(p))*100).toFixed(1)+"%":"-"}</td></tr>`;}).join("");
+  const dl=(al[cur]||0),dp=(alp[cur]||0);ad+=dl;af+=dl;pv+=dp;
+  const extra=(dl||dp)?`<tr><td></td><td>RJE ที่ระบุรายการในงบโดยตรง</td><td class="n">-</td><td class="n">${fmt(dl)}</td><td class="n">${fmt(dl)}</td><td class="n">${fmt(dp)}</td><td class="n">${fmt(dl-dp)}</td><td></td></tr>`:"";
+  $("#leadBody").innerHTML=`<div class="row" style="margin:8px 0"><b>${esc(cur)}</b><span class="badge">${esc(CAT[cur]||"พักหักกลบ")}</span>
+   <label>สถานะ<select id="leadSt"><option ${st==="ยังไม่ตรวจ"?"selected":""}>ยังไม่ตรวจ</option><option ${st==="ตรวจแล้ว"?"selected":""}>ตรวจแล้ว</option></select></label></div>
+   <table><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ผลต่าง</th><th class="n">%</th></tr>${rows}${extra}
+   <tr style="font-weight:700"><td></td><td>รวม (Dr+ / Cr−)</td><td class="n">${fmt(tb)}</td><td class="n">${fmt(ad)}</td><td class="n">${fmt(af)}</td><td class="n">${fmt(pv)}</td><td class="n">${fmt(af-pv)}</td><td class="n">${pv?(((af-pv)/Math.abs(pv))*100).toFixed(1)+"%":"-"}</td></tr></table>
+   ${cur===NET_LINE?`<p class="small">ยอดสุทธิ ${fmt(af)}: ถ้าเป็นกำไร (ยอดเครดิต) แสดงในรายได้อื่น ถ้าเป็นขาดทุน (ยอดเดบิต) แสดงในค่าใช้จ่ายในการบริหาร</p>`:""}`;
+  $("#leadSt").onchange=()=>{S.status[cur]=$("#leadSt").value;};
+}
+function openLead(name){showTab("lead");renderLead(name);}
+
+/* ---------------- Statements ---------------- */
+function noteNumbers(){
+  const C=compute();const list=[];
+  const has=n=>Math.abs(C.lines.cur[n]||0)>0.004||Math.abs(C.lines.py[n]||0)>0.004;
+  for(const l of LINES){if(l.cat==="ส่วนของผู้ถือหุ้น"&&l.name===RE_LINE)continue;if(isPL(l.name)&&l.name!=="ค่าใช้จ่ายในการบริหาร")continue;if(has(l.name))list.push(l.name);}
+  const m={};list.forEach((n,i)=>m[n]=i+4);return{map:m,last:list.length+4};
+}
+function coName(){return esc(S.company.name)||hlPending("[รอข้อมูล: ชื่อบริษัท]");}
+function stHead(title,period){return`<div class="hd">${coName()}<br>${esc(title)}<br>${esc(period)}</div><div class="unit">หน่วย : บาท</div>`;}
+const NOTE_LINE=`<div class="after">หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้</div>`;
+function signBlock(){return`ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ<div class="sign" style="margin-top:14px">ลงชื่อ ................................................ กรรมการ<br>( ${hlPending("[รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม]")} )</div>`;}
+function stFoot(approve){return`<div class="foot">${approve?`<div class="approve">งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้น ครั้งที่ ${hlPending("[รอข้อมูล: ครั้งที่/ปี]")} เมื่อวันที่ ${hlPending("[รอข้อมูล: วันที่ประชุม]")}</div>`:""}${signBlock()}</div>`;}
+function renderFS(){
+  if(!S.tb.accounts.length){$("#fsBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';$("#fsCheck").innerHTML="";return;}
+  const C=compute(),L=C.lines,st=C.st,NN=noteNumbers().map;const ed=thDate(S.company.yearEnd);
+  const yc=yLabel("cur"),yp=yLabel("py");
+  const th=`<thead><tr><th></th><th class="u" style="width:64px"><span>หมายเหตุ</span></th><th class="u" style="width:118px"><span>${esc(yc)}</span></th><th class="u" style="width:118px"><span>${esc(yp)}</span></th></tr></thead>`;
+  const amt=(n,v)=>`<a class="amt" data-lead="${esc(n)}">${fmt(v)}</a>`;
+  const ln=(n,lab,lv=2)=>{const no=NN[n];return`<tr><td class="l${lv}">${lab?lab:esc(n)}</td><td class="nt">${no?`<a class="nref" data-note="${no}">${no}</a>`:""}</td><td class="n">${amt(n,shown(n,L.cur[n]))}</td><td class="n">${amt(n,shown(n,L.py[n]))}</td></tr>`;};
+  const tot=(lab,a,b,kind="sub",lv=1)=>`<tr class="${kind}"><td class="l${kind==="grand"||kind==="bold"?0:lv}">${esc(lab)}</td><td></td><td class="n"><span>${fmt(a)}</span></td><td class="n"><span>${fmt(b)}</span></td></tr>`;
+  const head=t=>`<tr class="h"><td class="l0" colspan="4">${esc(t)}</td></tr>`;
+  const sub=(t,lv=0)=>`<tr><td class="l${lv}" colspan="4">${esc(t)}</td></tr>`;
+  const cat=c=>LINES.filter(l=>l.cat===c).map(l=>ln(l.name)).join("");
+  const bs1=`<div class="stmt">${stHead("งบฐานะการเงิน","ณ วันที่ "+ed)}<table>${th}<tbody>${head("สินทรัพย์")}${sub("สินทรัพย์หมุนเวียน")}${cat("สินทรัพย์หมุนเวียน")}${tot("รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca)}${sub("สินทรัพย์ไม่หมุนเวียน")}${cat("สินทรัพย์ไม่หมุนเวียน")}${tot("รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca)}${tot("รวมสินทรัพย์",st.cur.ta,st.py.ta,"grand")}</tbody></table>${NOTE_LINE}${stFoot(true)}</div>`;
+  const bs2=`<div class="stmt">${stHead("งบฐานะการเงิน (ต่อ)","ณ วันที่ "+ed)}<table>${th}<tbody>${head("หนี้สินและส่วนของผู้ถือหุ้น")}${sub("หนี้สินหมุนเวียน")}${cat("หนี้สินหมุนเวียน")}${tot("รวมหนี้สินหมุนเวียน",st.cur.cl,st.py.cl)}${sub("หนี้สินไม่หมุนเวียน")}${cat("หนี้สินไม่หมุนเวียน")}${tot("รวมหนี้สินไม่หมุนเวียน",st.cur.ncl,st.py.ncl)}${tot("รวมหนี้สิน",st.cur.tl,st.py.tl)}
+   ${sub("ส่วนของผู้ถือหุ้น")}${sub("ทุนจดทะเบียน",2)}<tr><td class="l3">${hlPending("หุ้นสามัญ [รอข้อมูล: จำนวนหุ้น] หุ้น มูลค่าหุ้นละ [รอข้อมูล: มูลค่าต่อหุ้น] บาท")}</td><td></td><td class="n">${hlPending("[รอข้อมูล]")}</td><td class="n">${hlPending("[รอข้อมูล]")}</td></tr>
+   ${sub("ทุนที่ออกและชำระแล้ว",2)}${ln(CAP_LINE,hlPending("หุ้นสามัญ [รอข้อมูล: จำนวนหุ้น] หุ้น มูลค่าหุ้นละ [รอข้อมูล: มูลค่าต่อหุ้น] บาท"),3)}
+   ${sub("กำไร (ขาดทุน) สะสม",1)}<tr><td class="l2">ยังไม่ได้จัดสรร</td><td></td><td class="n">${amt(RE_LINE,st.cur.reEnd)}</td><td class="n">${amt(RE_LINE,st.py.reEnd)}</td></tr>
+   ${tot("รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te)}${tot("รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,"grand")}</tbody></table>${NOTE_LINE}${stFoot(false)}</div>`;
+  const pl=`<div class="stmt">${stHead("งบกำไรขาดทุน","สำหรับปีสิ้นสุดวันที่ "+ed)}<table>${th}<tbody>${head("รายได้")}${cat("รายได้").replace(/class="l2"/g,'class="l1"')}${tot("รวมรายได้",st.cur.rev,st.py.rev,"sub",2)}${head("ค่าใช้จ่าย")}
+   ${["ต้นทุนขาย","ต้นทุนการให้บริการ","ค่าใช้จ่ายในการขาย","ค่าใช้จ่ายในการบริหาร","ค่าใช้จ่ายอื่น"].map(n=>ln(n,null,1)).join("")}${tot("รวมค่าใช้จ่าย",st.cur.exp,st.py.exp,"sub",2)}
+   ${tot("กำไร (ขาดทุน) ก่อนต้นทุนทางการเงินและภาษีเงินได้",st.cur.ebit,st.py.ebit,"bold")}${ln("ต้นทุนทางการเงิน",null,1)}${tot("กำไร (ขาดทุน) ก่อนภาษีเงินได้",st.cur.pbt,st.py.pbt,"bold")}${ln("ภาษีเงินได้",null,1)}${tot("กำไร (ขาดทุน) สุทธิ",st.cur.np,st.py.np,"grand")}</tbody></table>${NOTE_LINE}${stFoot(false)}</div>`;
+  const eqRows=[["ยอดคงเหลือ ณ วันที่ 1 มกราคม "+yp,st.py.cap,st.py.reOpen,"b"],["กำไร (ขาดทุน) สุทธิ",0,st.py.np,""],["ยอดคงเหลือ ณ วันที่ 31 ธันวาคม "+yp,st.py.cap,st.py.reEnd,"s"],["กำไร (ขาดทุน) สุทธิ",0,st.cur.np,""],["ยอดคงเหลือ ณ วันที่ 31 ธันวาคม "+yc,st.cur.cap,st.py.reEnd+st.cur.np,"g"]];
+  const eq=`<div class="stmt">${stHead("งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น","สำหรับปีสิ้นสุดวันที่ "+ed)}<table><thead><tr><th></th><th class="u" style="width:118px"><span>ทุนเรือนหุ้น<br>ที่ชำระแล้ว</span></th><th class="u" style="width:118px"><span>กำไร (ขาดทุน)<br>สะสม</span></th><th class="u" style="width:118px"><span>รวม</span></th></tr></thead><tbody>
+   ${eqRows.map(([l,a,b,t])=>`<tr class="${t==="g"?"grand":(t==="s"?"sub bold":(t==="b"?"bold":""))}"><td class="l0">${esc(l)}</td>${[a,b,a+b].map(v=>`<td class="n">${t==="s"||t==="g"?`<span>${fmt(v)}</span>`:fmt(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+   ${NOTE_LINE}<p class="small noprint">ยอดยกมาต้นปีของกำไรสะสม = ยอดใน TB ปีเปรียบเทียบ (TB เป็นยอดก่อนปิดบัญชี) · ตรวจ: กำไรสะสมสิ้นปีก่อนตามงบ ${fmt(st.py.reEnd)} เทียบยอดยกมาใน TB ปีปัจจุบัน ${fmt(st.cur.reOpen)} ${Math.abs(st.py.reEnd-st.cur.reOpen)<0.01?'<span class="ok">ตรง</span>':'<span class="bad">ไม่ตรง</span>'}</p>${stFoot(false)}</div>`;
+  $("#fsBody").innerHTML=bs1+bs2+pl+eq;
+  const ok=y=>Math.abs(st[y].diff)<0.01;
+  $("#fsCheck").innerHTML=`${ok("cur")&&ok("py")?'<span class="ok">✓</span>':'<span class="bad">✗</span>'} รวมสินทรัพย์ = รวมหนี้สินและส่วนของผู้ถือหุ้น: ${esc(yc)} ผลต่าง ${fmt(st.cur.diff)} · ${esc(yp)} ผลต่าง ${fmt(st.py.diff)}`;
+  $("#fsBody").querySelectorAll("[data-lead]").forEach(a=>a.onclick=()=>openLead(a.dataset.lead));
+  $("#fsBody").querySelectorAll("[data-note]").forEach(a=>a.onclick=()=>{showTab("notes");setTimeout(()=>document.getElementById("note-"+a.dataset.note)?.scrollIntoView({behavior:"smooth"}),50);});
+}
+
+/* ---------------- Notes ---------------- */
+// ถ้อยคำตามแบบ draft-notes-2568.docx (เฉพาะถ้อยคำ ข้อมูลเฉพาะบริษัทดึงจากข้อมูลกิจการ)
+function P_(t){return`[รอข้อมูล: ${t}]`;}
+function noteTemplates(){
+  const co=S.company.name||P_("ชื่อบริษัท");
+  return{
+   general:`${co} เลขทะเบียนนิติบุคคล ${P_("เลขทะเบียนนิติบุคคล 13 หลัก")} ได้จดทะเบียนเป็นบริษัทจำกัดตามประมวลกฎหมายแพ่งและพาณิชย์ของประเทศไทย เมื่อวันที่ ${P_("วันที่จดทะเบียนจัดตั้งบริษัท")} โดยมีสำนักงานใหญ่ตั้งอยู่เลขที่ ${S.company.address||P_("ที่อยู่สำนักงานใหญ่ตามหนังสือรับรอง")} วัตถุประสงค์หลักคือ ${S.company.business||P_("ประเภทธุรกิจหรือวัตถุประสงค์หลักตามหนังสือรับรอง")}`,
+   basis:"2.1 งบการเงินนี้จัดทำขึ้นตามมาตรฐานการรายงานทางการเงิน สำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ ที่ออกโดยสภาวิชาชีพบัญชี โดยแสดงรายการในงบการเงิน ตามข้อกำหนดในประกาศกรมพัฒนาธุรกิจการค้า ออกตามความในพระราชบัญญัติการบัญชี พ.ศ. 2543\n2.2 งบการเงินของบริษัทได้จัดทำขึ้น ตามประกาศกรมพัฒนาธุรกิจการค้า เรื่อง กำหนดรายการย่อที่ต้องมีในงบการเงิน พ.ศ. 2566\n2.3 งบการเงินนี้ได้จัดทำขึ้นโดยใช้เกณฑ์ราคาทุนเดิม เว้นแต่จะได้เปิดเผยเป็นอย่างอื่นในนโยบายการบัญชี",
+   policy:"นโยบายการบัญชีที่สำคัญที่ใช้ในการจัดทำงบการเงินของบริษัท มีดังนี้\n3.1 การรับรู้รายได้และค่าใช้จ่าย: รายได้จากการขายสินค้ารับรู้เมื่อได้โอนความเสี่ยงและผลตอบแทนที่มีนัยสำคัญของความเป็นเจ้าของสินค้าให้กับผู้ซื้อแล้ว รายได้ค่าบริการรับรู้เมื่อได้ให้บริการแล้ว รายได้อื่น ดอกเบี้ยรับ และค่าใช้จ่ายรับรู้ตามเกณฑ์คงค้าง\n3.2 เงินสดและรายการเทียบเท่าเงินสด หมายถึง เงินสดในมือ เงินฝากธนาคารประเภทจ่ายคืนเมื่อทวงถาม และเงินฝากที่มีกำหนดระยะเวลาไม่เกิน 3 เดือนนับแต่วันที่ได้มา และไม่มีภาระผูกพัน\n3.3 ลูกหนี้การค้าแสดงตามมูลค่าตามใบแจ้งหนี้หักค่าเผื่อหนี้สงสัยจะสูญ "+P_("เกณฑ์การตั้งค่าเผื่อหนี้สงสัยจะสูญของบริษัท")+"\n3.4 สินค้าคงเหลือแสดงด้วยราคาทุนหรือมูลค่าสุทธิที่จะได้รับแล้วแต่ราคาใดจะต่ำกว่า ราคาทุนคำนวณโดยวิธี "+P_("วิธีคำนวณราคาทุนสินค้า")+"\n3.5 ที่ดินแสดงในราคาทุน อาคารและอุปกรณ์แสดงในราคาทุนหักค่าเสื่อมราคาสะสม ค่าเสื่อมราคาคำนวณโดยวิธี "+P_("วิธีคิดค่าเสื่อมราคา")+" ตามอายุการใช้งานโดยประมาณ "+P_("อายุการใช้งานของสินทรัพย์แต่ละประเภท")+" ไม่มีการคิดค่าเสื่อมราคาสำหรับที่ดินและงานระหว่างก่อสร้าง\n3.6 สินทรัพย์ไม่มีตัวตนแสดงในราคาทุนหักค่าตัดจำหน่ายสะสม ค่าตัดจำหน่ายคำนวณโดยวิธีเส้นตรงตามอายุการใช้งาน "+P_("อายุการใช้งานสินทรัพย์ไม่มีตัวตน")+"\n3.7 สินทรัพย์ที่ได้มาตามสัญญาเช่าซื้อบันทึกเป็นสินทรัพย์พร้อมกับภาระหนี้สินตามสัญญา ดอกเบี้ยรับรู้เป็นต้นทุนทางการเงินตลอดอายุสัญญา\n3.8 ภาระผูกพันผลประโยชน์พนักงานเมื่อเกษียณอายุตามกฎหมายคุ้มครองแรงงาน ประมาณการโดยใช้วิธี "+P_("วิธีประมาณการภาระผูกพันผลประโยชน์พนักงาน")+" และรับรู้เป็นค่าใช้จ่ายในงบกำไรขาดทุน\n3.9 ภาษีเงินได้บันทึกเป็นค่าใช้จ่ายทั้งจำนวนในงวดบัญชีนี้ และบันทึกภาระส่วนที่ค้างจ่ายเป็นหนี้สิน\n3.10 รายการที่เป็นเงินตราต่างประเทศแปลงค่าเป็นเงินบาทโดยใช้อัตราแลกเปลี่ยน ณ วันที่เกิดรายการ กำไรหรือขาดทุนจากอัตราแลกเปลี่ยนรับรู้ในงบกำไรขาดทุน",
+   lines:{
+    "เงินสดและรายการเทียบเท่าเงินสด":"เงินฝากที่มีกำหนดระยะเวลา "+P_("วันที่ฝากและวันครบกำหนดของเงินฝากประจำ เพื่อยืนยันว่าอายุไม่เกิน 3 เดือน"),
+    "เงินให้กู้ยืมระยะสั้น":P_("ผู้กู้ อัตราดอกเบี้ย หลักประกัน และกำหนดชำระคืนของเงินให้กู้ยืม"),
+    "เงินฝากธนาคารที่มีภาระค้ำประกัน":"ใช้เป็นหลักประกัน "+P_("ภาระค้ำประกันของเงินฝาก (ค้ำประกันวงเงินใด กับธนาคารใด)"),
+    "ที่ดิน อาคารและอุปกรณ์":"ตารางด้านล่างแสดงยอดคงเหลือตาม TB ตารางเคลื่อนไหว (ยอดยกมา เพิ่มขึ้น ลดลง) "+P_("รายการเพิ่มและลดระหว่างปีจากทะเบียนสินทรัพย์หรือสมุดบัญชีแยกประเภท พร้อมเลขที่เอกสาร"),
+    "สินทรัพย์ไม่มีตัวตน":"ตารางเคลื่อนไหว "+P_("รายการเพิ่มและลดระหว่างปีจากทะเบียนสินทรัพย์ไม่มีตัวตน"),
+    "เงินเบิกเกินบัญชีและเงินกู้ยืมระยะสั้นจากสถาบันการเงิน":P_("วงเงินสินเชื่อ อัตราดอกเบี้ย และหลักประกัน"),
+    "เงินกู้ยืมระยะสั้น":P_("ผู้ให้กู้ อัตราดอกเบี้ย หลักประกัน และกำหนดชำระคืน"),
+    "ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี":P_("ตารางผ่อนชำระที่ใช้คำนวณส่วนที่ถึงกำหนดชำระภายในหนึ่งปี"),
+    "เงินกู้ยืมระยะยาว":P_("ตารางผ่อนชำระ อัตราดอกเบี้ย และหลักประกันเงินกู้ยืมระยะยาว"),
+    "ประมาณการหนี้สินสำหรับผลประโยชน์พนักงาน":P_("วิธีและสมมติฐานที่ใช้ประมาณการภาระผูกพัน"),
+    "ทุนที่ออกและชำระแล้ว":"บริษัทมีทุนจดทะเบียน "+P_("ทุนจดทะเบียน จำนวนหุ้น และมูลค่าที่ตราไว้ต่อหุ้น"),
+   },
+   approve:"งบการเงินนี้ได้รับอนุมัติให้ออกโดยกรรมการผู้มีอำนาจของบริษัทเมื่อวันที่ "+P_("วันที่กรรมการอนุมัติให้ออกงบการเงิน"),
+  };
+}
+function noteText(key,def){return S.notesText[key]!=null?S.notesText[key]:def;}
+function txtBlock(key,def){const t=noteText(key,def);return`<div class="txt" contenteditable="true" data-key="${esc(key)}">${hlPending(t).replace(/\n/g,"<br>")}</div>`;}
+function renderNotes(){
+  if(!S.tb.accounts.length){$("#notesBody").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';return;}
+  const T=noteTemplates(),C=compute(),NN=noteNumbers();const yc=yLabel("cur"),yp=yLabel("py");const aa=adjByAcct("cur"),ap=adjByAcct("py"),al=adjByLine("cur"),alp=adjByLine("py");
+  let h="";
+  h+=`<div class="note" id="note-1"><h3>1. ข้อมูลทั่วไป</h3>${txtBlock("general",T.general)}</div>`;
+  h+=`<div class="note" id="note-2"><h3>2. เกณฑ์ในการจัดทำงบการเงิน</h3>${txtBlock("basis",T.basis)}</div>`;
+  h+=`<div class="note" id="note-3"><h3>3. สรุปนโยบายการบัญชีที่สำคัญ</h3>${txtBlock("policy",T.policy)}</div>`;
+  const warn=[];
+  for(const [name,no] of Object.entries(NN.map)){
+    const nat=LINES.find(l=>l.name===name).nat;const sg=nat==="C"?-1:1;
+    const accs=lineAccounts(name);let t1=0,t0=0;
+    const rows=accs.map(a=>{const v1=sg*(a.cur+(aa[a.code]||0)),v0=sg*(a.py+(ap[a.code]||0));t1+=v1;t0+=v0;const less=(v1<0||v0<0)&&/ค่าเผื่อ|สะสม|รอตัดจ่าย/.test(a.name);return`<tr><td class="lab${less?" less":""}">${less?"หัก ":""}${esc(a.name)}</td><td class="n">${fmt(v1)}</td><td class="n">${fmt(v0)}</td></tr>`;}).join("");
+    const dl=sg*(al[name]||0),dp=sg*(alp[name]||0);let extra="";if(dl||dp){t1+=dl;t0+=dp;extra=`<tr><td class="lab">รายการจัดประเภทใหม่</td><td class="n">${fmt(dl)}</td><td class="n">${fmt(dp)}</td></tr>`;}
+    let netx="";if(name==="ค่าใช้จ่ายในการบริหาร"){const nv1=C.lines.cur[NET_LINE]>0?C.lines.cur[NET_LINE]:0,nv0=C.lines.py[NET_LINE]>0?C.lines.py[NET_LINE]:0;if(nv1||nv0){t1+=nv1;t0+=nv0;netx=`<tr><td class="lab">ขาดทุนจากอัตราแลกเปลี่ยนสุทธิ</td><td class="n">${fmt(nv1)}</td><td class="n">${fmt(nv0)}</td></tr>`;}}
+    const s1=shown(name,C.lines.cur[name]),s0=shown(name,C.lines.py[name]);const ok=Math.abs(t1-s1)<0.01&&Math.abs(t0-s0)<0.01;if(!ok)warn.push(no);
+    h+=`<div class="note" id="note-${no}"><h3>${no}. ${esc(name)}</h3>${T.lines[name]?txtBlock("line:"+name,T.lines[name]):txtBlock("line:"+name,"")}
+     <div class="unitn">หน่วย : บาท</div><table class="nt"><thead><tr><th></th><th><span>${esc(yc)}</span></th><th><span>${esc(yp)}</span></th></tr></thead><tbody>${rows}${extra}${netx}
+     <tr class="tot"><td></td><td class="n"><span>${fmt(t1)}</span></td><td class="n"><span>${fmt(t0)}</span></td></tr></tbody></table>
+     ${ok?"":`<div class="msg bad noprint">ยอดรวมหมายเหตุไม่เท่ายอดในงบ (งบ ${fmt(s1)} / ${fmt(s0)})</div>`}</div>`;
+  }
+  h+=`<div class="note" id="note-${NN.last}"><h3>${NN.last}. การอนุมัติให้ออกงบการเงิน</h3>${txtBlock("approve",T.approve)}</div>`;
+  const hd=`<div class="hd">${coName()}<br>หมายเหตุประกอบงบการเงิน<br>สำหรับปีสิ้นสุดวันที่ ${esc(thDate(S.company.yearEnd))}</div>`;
+  $("#notesBody").innerHTML=`<table class="pg"><thead><tr><td>${hd}</td></tr></thead><tfoot><tr><td><div class="foot">${signBlock()}</div></td></tr></tfoot><tbody><tr><td class="notes-body">${h}</td></tr></tbody></table>`;
+  $("#notesBody").querySelectorAll(".txt").forEach(d=>{d.addEventListener("input",()=>{S.notesText[d.dataset.key]=d.innerText;countPending();});d.addEventListener("blur",()=>{renderNotes();});});
+  countPending(warn);
+}
+function countPending(warn){const n=($("#notesBody").innerText.match(/\[รอข้อมูล/g)||[]).length;$("#pendCount").innerHTML=`<span class="badge" style="background:#fff3a3">[รอข้อมูล] ค้าง ${n} จุด</span>${warn&&warn.length?` <span class="bad">ยอดหมายเหตุไม่เท่างบ: ข้อ ${warn.join(", ")}</span>`:(warn?' <span class="ok">ยอดรวมทุกตารางเท่ายอดในงบ</span>':"")}`;}
+$("#btnResetNotes").onclick=()=>{S.notesText={};renderNotes();};
+
+/* ---------------- Planning ---------------- */
+function benchmarks(){const C=compute(),s=C.st.cur;return{"รายได้":s.rev,"กำไรก่อนภาษี":s.pbt,"สินทรัพย์รวม":s.ta,"ส่วนของผู้ถือหุ้น":s.te};}
+function materiality(){const P=S.planning,B=benchmarks();const base=P.benchmark?B[P.benchmark]:null;const pct=num(P.pct);
+  const om=base!=null&&P.pct!==""?Math.abs(base)*pct/100:null;return{base,om,pm:om!=null?om*num(P.pmPct)/100:null,ctt:om!=null?om*num(P.cttPct)/100:null};}
+function lineSig(name,pm){const C=compute();const v=Math.abs(shown(name,C.lines.cur[name]||0));const auto=pm!=null&&v>pm;const man=!!S.planning.manualSig[name];return{v,auto,man,sig:auto||man};}
+function rommOf(name){const R=S.planning.romm[name]||{};const out={};for(const a of ASSERTIONS){const r=R[a]||{};const ir=r.ir||(isRevenue(name)?"สูง":""),cr=r.cr||"";const lv=(ir&&cr)?LEVELS[Math.max(LEVELS.indexOf(ir),LEVELS.indexOf(cr))]:"";out[a]={ir,cr,romm:lv,method:r.method||(lv?METHODS[lv]:"")};}return out;}
+function isRevenue(n){return CAT[n]==="รายได้";}
+function renderPlan(){
+  if(!S.tb.accounts.length){$("#planBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';return;}
+  const P=S.planning,B=benchmarks(),M=materiality();
+  const bRows=Object.entries(B).map(([k,v])=>`<tr><td><label style="flex-direction:row;gap:6px;color:inherit"><input type="radio" name="bm" value="${esc(k)}" ${P.benchmark===k?"checked":""}> ${esc(k)}</label></td><td class="n">${fmt(v)}</td></tr>`).join("");
+  let h=`<div class="card"><h2>1) Materiality (คำนวณจาก TB หลังปรับปรุง ปี ${esc(yLabel("cur"))})</h2>
+   <div class="grid2"><div><table><tr><th>Benchmark (ผู้ใช้เลือก)</th><th class="n">ยอด</th></tr>${bRows}</table></div>
+   <div><div class="row"><label>% ของ Benchmark<input id="pPct" value="${esc(P.pct)}" style="width:90px" placeholder="กรอกเอง"></label><label>PM % ของ OM<input id="pPm" value="${esc(P.pmPct)}" style="width:80px"></label><label>CTT % ของ OM<input id="pCtt" value="${esc(P.cttPct)}" style="width:80px"></label></div>
+   <label style="margin-top:8px">เหตุผลที่เลือก Benchmark (บังคับ)<textarea id="pReason" rows="3" style="width:100%">${esc(P.reason)}</textarea></label>
+   <div class="row" style="margin-top:8px"><button id="pSave">บันทึก Materiality</button><span id="pSaveMsg">${P.saved?'<span class="ok">บันทึกแล้ว</span>':'<span class="warn">ยังไม่บันทึก</span>'}</span></div></div></div>
+   <div class="grid2" style="margin-top:10px"><div class="kpi">OM<b id="kOM">${M.om!=null?fmt(M.om):"-"}</b></div><div class="kpi">PM<b id="kPM">${M.pm!=null?fmt(M.pm):"-"}</b></div><div class="kpi">CTT<b id="kCTT">${M.ctt!=null?fmt(M.ctt):"-"}</b></div></div></div>`;
+  const items=[...LINES.map(l=>l.name)].filter(n=>n!==RE_LINE);
+  h+=`<div class="card"><h2>2) Scoping (เทียบ PM)</h2><div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ยอด ${esc(yLabel("cur"))}</th><th>เกิน PM</th><th>Significant (กำหนดเอง)</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>${items.map(n=>{const s=lineSig(n,M.pm);
+    return`<tr><td>${esc(n)}</td><td class="n">${fmt(s.v)}</td><td>${s.auto?'<span class="bad">เกิน</span>':"-"}</td><td><input type="checkbox" data-sig="${esc(n)}" ${s.man?"checked":""}></td><td><input data-sigr="${esc(n)}" value="${esc(P.sigReason[n]||"")}" style="width:100%"></td><td>${s.sig?'<b>Significant</b>':""}</td></tr>`;}).join("")}</tbody></table></div></div>`;
+  const sigs=items.filter(n=>lineSig(n,M.pm).sig);
+  h+=`<div class="card"><h2>3) ROMM (เฉพาะรายการ Significant)</h2>${sigs.length?sigs.map(n=>{const R=rommOf(n);const rev=isRevenue(n);
+    return`<h3 style="font-size:14px;margin:12px 0 4px">${esc(n)}${rev?' <span class="badge">ข้อสันนิษฐานความเสี่ยงการรับรู้รายได้</span>':""}</h3><table><tr><th>Assertion</th><th>ความเสี่ยงสืบเนื่อง</th><th>ความเสี่ยงการควบคุม</th><th>ROMM</th><th>วิธีตรวจ</th></tr>${ASSERTIONS.map(a=>{const r=R[a];
+     const sel=(f,v)=>`<select data-r="${esc(n)}" data-a="${a}" data-f="${f}"><option value="">—</option>${LEVELS.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("")}</select>`;
+     return`<tr><td>${a}</td><td>${sel("ir",r.ir)}</td><td>${sel("cr",r.cr)}</td><td><b>${r.romm||"-"}</b></td><td><select data-r="${esc(n)}" data-a="${a}" data-f="method"><option value="">—</option>${METHOD_OPTS.map(x=>`<option ${x===r.method?"selected":""}>${x}</option>`).join("")}</select>${r.romm&&r.method!==METHODS[r.romm]?` <span class="small">(แนะนำ ${METHODS[r.romm]})</span>`:""}</td></tr>`;}).join("")}</table>
+     ${rev?`<label class="small">เหตุผลที่ลดความเสี่ยงสืบเนื่องของรายได้ (ต้องกรอกก่อนลดจาก สูง)<input data-irr="${esc(n)}" value="${esc(P.irReason[n]||"")}" style="width:100%"></label>`:""}`;}).join(""):'<p class="small">ยังไม่มีรายการ Significant (เลือก Benchmark และกรอก % ก่อน)</p>'}</div>`;
+  h+=`<div class="card"><h2>4) สรุปการวางแผน</h2><p>Benchmark: <b>${esc(P.benchmark||"-")}</b> × ${esc(P.pct||"-")}% · OM ${M.om!=null?fmt(M.om):"-"} · PM ${M.pm!=null?fmt(M.pm):"-"} (${esc(P.pmPct)}%) · CTT ${M.ctt!=null?fmt(M.ctt):"-"} (${esc(P.cttPct)}%)</p><p class="small">เหตุผล: ${esc(P.reason||"-")}</p>
+   <table><tr><th>รายการ Significant</th><th class="n">ยอด</th>${ASSERTIONS.map(a=>`<th>${a}</th>`).join("")}</tr>${sigs.map(n=>{const R=rommOf(n);return`<tr><td>${esc(n)}</td><td class="n">${fmt(lineSig(n,M.pm).v)}</td>${ASSERTIONS.map(a=>`<td>${R[a].romm||"-"} / ${esc(R[a].method||"-")}</td>`).join("")}</tr>`;}).join("")}</table></div>`;
+  $("#planBody").innerHTML=h;
+  document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>{P.benchmark=r.value;P.saved=false;renderPlan();});
+  $("#pPct").onchange=()=>{P.pct=$("#pPct").value.trim();P.saved=false;renderPlan();};
+  $("#pPm").onchange=()=>{P.pmPct=num($("#pPm").value);renderPlan();};$("#pCtt").onchange=()=>{P.cttPct=num($("#pCtt").value);renderPlan();};
+  $("#pReason").oninput=()=>{P.reason=$("#pReason").value;};
+  $("#pSave").onclick=()=>{if(!P.benchmark||P.pct===""){$("#pSaveMsg").innerHTML='<span class="bad">เลือก Benchmark และกรอก % ก่อน</span>';return;}if(!P.reason.trim()){$("#pSaveMsg").innerHTML='<span class="bad">ต้องกรอกเหตุผลที่เลือก Benchmark</span>';return;}P.saved=true;renderPlan();};
+  document.querySelectorAll("[data-sig]").forEach(c=>c.onchange=()=>{const n=c.dataset.sig;if(c.checked&&!(P.sigReason[n]||"").trim()){c.checked=false;banner("กรอกเหตุผลเชิงคุณภาพก่อนกำหนด Significant เอง","warn");return;}P.manualSig[n]=c.checked;renderPlan();});
+  document.querySelectorAll("[data-sigr]").forEach(i=>i.oninput=()=>{P.sigReason[i.dataset.sigr]=i.value;});
+  document.querySelectorAll("[data-irr]").forEach(i=>i.oninput=()=>{P.irReason[i.dataset.irr]=i.value;});
+  document.querySelectorAll("select[data-r]").forEach(s=>s.onchange=()=>{const n=s.dataset.r,a=s.dataset.a,f=s.dataset.f;P.romm[n]=P.romm[n]||{};P.romm[n][a]=P.romm[n][a]||{};
+    if(f==="ir"&&isRevenue(n)&&s.value!=="สูง"&&!(P.irReason[n]||"").trim()){banner("รายได้: ต้องกรอกเหตุผลก่อนลดความเสี่ยงสืบเนื่องจาก สูง","warn");renderPlan();return;}
+    P.romm[n][a][f]=s.value;if(f!=="method"){const R=rommOf(n)[a];if(!P.romm[n][a].methodManual)P.romm[n][a].method=R.romm?METHODS[R.romm]:"";}else P.romm[n][a].methodManual=true;renderPlan();});
+}
+
+/* ---------------- Sampling ---------------- */
+function glHeaderIdx(rows){return rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>/Dr\.?\s*\(Cr\.?\)/i.test(String(v))));}
+function loadGLFile(ab,name){const wb=XLSX.read(ab,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
+  const hi=glHeaderIdx(rows);if(hi<0){banner("ไม่พบหัวคอลัมน์ รหัสบัญชี และ Dr.(Cr.) ในไฟล์ GL","bad");return;}
+  const h=rows[hi].map(v=>String(v).trim());const ix=k=>h.findIndex(x=>x===k);const iD=ix("วันที่"),iN=ix("เลขที่เอกสาร"),iC=ix("รหัสบัญชี"),iA=ix("ชื่อบัญชี"),iR=ix("รายละเอียด"),iV=h.findIndex(x=>/Dr\.?\s*\(Cr\.?\)/i.test(x));
+  const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[iC]??"").trim();if(!code)continue;const d=r[iD];
+    out.push({row:i+1,date:d instanceof Date?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10):String(d),doc:String(r[iN]??""),code,name:String(r[iA]??""),desc:String(r[iR]??""),amt:r2(num(r[iV]))});}
+  GL={name,rows:out};banner(`นำเข้า GL แล้ว ${out.length} แถว (${esc(name)}) ใช้ในหน่วยความจำเท่านั้น`);renderSamp();}
+function defaultMethodFor(line){const R=rommOf(line);const order=["MUS 95%","MUS 90%","MUS 80%","Random","Key items","Analytical"];let best="";for(const a of ASSERTIONS){const m=R[a].method;if(m&&(!best||order.indexOf(m)<order.indexOf(best)))best=m;}return best;}
+function sampState(line){S.sampling[line]=S.sampling[line]||{method:"",conf:"95",tm:"",seed:"",n:"",threshold:"",reconOK:false,reconReason:"",sample:[],audited:{},population:null};return S.sampling[line];}
+function population(line){const codes=new Set(lineAccounts(line).map(a=>a.code));const rows=(GL?GL.rows:[]).filter(r=>codes.has(r.code));
+  const opening=rows.filter(r=>r.desc.includes("ยอดยกมา")),items=rows.filter(r=>!r.desc.includes("ยอดยกมา")&&Math.abs(r.amt)>0);return{rows,opening,items};}
+function drawSample(line){const s=sampState(line);const Pp=population(line);const items=Pp.items;const tot=items.reduce((t,r)=>t+Math.abs(r.amt),0);const M=materiality();
+  let sel=[],info={};const m=s.method;
+  if(m.startsWith("MUS")){const conf=m.match(/\d+/)[0];s.conf=conf;const tm=num(s.tm)||M.pm;if(!tm)throw new Error("ต้องมี TM (PM จากแท็บวางแผน หรือกรอกเอง)");if(!String(s.seed).trim())throw new Error("กรอก seed");
+    const n=Math.ceil(tot*CF[conf]/tm);const iv=tot/n;const R=rng(s.seed);const start=R()*iv;let cum=0,k=0;const pts=[];for(let j=0;j<n;j++)pts.push(start+j*iv);
+    for(const r of items){const a=Math.abs(r.amt);const lo=cum,hi=cum+a;let hits=0;while(k<pts.length&&pts[k]<hi){if(pts[k]>=lo)hits++;k++;}cum=hi;if(hits||a>=iv)sel.push(Object.assign({},r,{key:a>=iv,hits}));}
+    info={tot,n,iv,tm,cf:CF[conf],start,selected:sel.length,multi:sel.filter(x=>x.hits>1).length};}
+  else if(m==="Random"){const n=Math.floor(num(s.n));if(!n||n<1)throw new Error("กรอกจำนวนตัวอย่าง n");if(!String(s.seed).trim())throw new Error("กรอก seed");const R=rng(s.seed);const idx=items.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+    sel=idx.slice(0,Math.min(n,idx.length)).sort((a,b)=>a-b).map(i=>Object.assign({},items[i],{key:false}));info={tot,n,selected:sel.length};}
+  else if(m==="Key items"){const T=num(s.threshold);if(!T)throw new Error("กรอกค่าขั้นต่ำของ Key item");sel=items.filter(r=>Math.abs(r.amt)>=T).map(r=>Object.assign({},r,{key:true}));const cov=sel.reduce((t,r)=>t+Math.abs(r.amt),0);info={tot,threshold:T,selected:sel.length,untested:tot-cov,pm:M.pm};}
+  else throw new Error("เลือกวิธีสุ่ม (MUS / Random / Key items)");
+  s.sample=sel.map(r=>({row:r.row,date:r.date,doc:r.doc,code:r.code,desc:r.desc,amt:r.amt,key:!!r.key,hits:r.hits||1}));s.info=info;s.audited={};
+  s.population={count:items.length,total:tot,opening:Pp.opening.length,source:GL?GL.name:""};}
+function evaluate(line){const s=sampState(line);if(!s.sample.length)return null;const filled=s.sample.every(x=>s.audited[x.row]!==undefined&&s.audited[x.row]!=="");if(!filled)return{done:false,left:s.sample.filter(x=>s.audited[x.row]===undefined||s.audited[x.row]==="").length};
+  const tm=num(s.tm)||materiality().pm||0;let proj=0;const I=s.info||{};
+  if(s.method.startsWith("MUS")){for(const x of s.sample){const d=x.amt-num(s.audited[x.row]);if(x.key)proj+=d;else proj+=(d/x.amt)*I.iv;}}
+  else if(s.method==="Random"){const sb=s.sample.reduce((t,x)=>t+Math.abs(x.amt),0),sd=s.sample.reduce((t,x)=>t+(x.amt-num(s.audited[x.row])),0);proj=sb?sd/sb*I.tot:0;}
+  else{proj=s.sample.reduce((t,x)=>t+(x.amt-num(s.audited[x.row])),0);}
+  return{done:true,proj,tm,over:Math.abs(proj)>tm};}
+function renderSamp(){
+  const lines=LINE_NAMES.filter(n=>n!==RE_LINE);const cur=S._sampLine||lines[0];
+  let h=`<div class="card"><h2>นำเข้า GL (.xlsx)</h2><div class="row"><label>เลือกไฟล์<input id="fileGL" type="file" accept=".xlsx,.xls"></label><span class="small">${GL?`GL: ${esc(GL.name)} · ${GL.rows.length} แถว`:"ยังไม่ได้นำเข้า GL (ข้อมูล GL อยู่ในหน่วยความจำเท่านั้น ตัวอย่างที่สุ่มแล้วจะถูกเก็บใน JSON)"}</span></div>
+   <div class="row" style="margin-top:8px"><label>รายการในงบ<select id="sLine">${lines.map(n=>`<option ${n===cur?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div></div>`;
+  const s=sampState(cur);if(!s.method)s.method=defaultMethodFor(cur)||"";if(!s.tm&&materiality().pm)s.tm=r2(materiality().pm);
+  if(GL&&S.tb.accounts.length){const Pp=population(cur);const glSum=r2(Pp.rows.reduce((t,r)=>t+r.amt,0));const tbSum=r2(lineAccounts(cur).reduce((t,a)=>t+a.cur,0));const diff=r2(glSum-tbSum);
+    h+=`<div class="card"><h2>กระทบยอดก่อนสุ่ม</h2><p>ผลรวม Dr.(Cr.) ใน GL (รวมยอดยกมา ${Pp.opening.length} แถว) = <b>${fmt(glSum)}</b> · TB ก่อนปรับปรุง = <b>${fmt(tbSum)}</b> · ผลต่าง <b class="${diff?"bad":"ok"}">${fmt(diff)}</b></p>
+     ${diff?`<div class="msg bad">ยอดไม่ตรง ต้องยืนยันพร้อมเหตุผลก่อนสุ่ม</div><div class="row"><label style="flex:1">เหตุผล<input id="sRR" value="${esc(s.reconReason)}"></label><button id="sRC">ยืนยันและดำเนินการต่อ</button></div>`:'<div class="msg ok">ยอดตรงกัน</div>'}
+     <p class="small">ประชากรสำหรับสุ่ม (ไม่รวมยอดยกมา): ${Pp.items.length} รายการ รวม ${fmt(Pp.items.reduce((t,r)=>t+Math.abs(r.amt),0))}</p></div>`;
+    const can=!diff||s.reconOK;
+    h+=`<div class="card"><h2>วิธีสุ่ม</h2><div class="row"><label>วิธี<select id="sM">${["","MUS 95%","MUS 90%","MUS 80%","Random","Key items"].map(x=>`<option ${x===s.method?"selected":""} value="${x}">${x||"— เลือก —"}</option>`).join("")}</select></label>
+      <label>TM<input id="sTM" value="${esc(s.tm)}" style="width:130px"></label><label>seed<input id="sSeed" value="${esc(s.seed)}" style="width:110px"></label><label>n (Random)<input id="sN" value="${esc(s.n)}" style="width:80px"></label><label>ค่าขั้นต่ำ Key item<input id="sT" value="${esc(s.threshold)}" style="width:130px"></label>
+      <button id="sGo" ${can?"":"disabled"}>สุ่มตัวอย่าง</button></div><p class="small">ค่าเริ่มของวิธีมาจากแท็บวางแผน (${esc(defaultMethodFor(cur)||"ยังไม่ได้กำหนด")}) · MUS: n = ประชากร × CF ÷ TM (95%=3.0, 90%=2.3, 80%=1.6) · seed เดิม + ข้อมูลเดิม = ตัวอย่างชุดเดิม</p><div id="sErr"></div></div>`;}
+  if(s.sample.length){const I=s.info||{};const ev=evaluate(cur);
+    h+=`<div class="card"><h2>ตัวอย่าง (${s.sample.length} รายการ)</h2><p class="small">${s.method.startsWith("MUS")?`ประชากร ${fmt(I.tot)} · n = ${I.n} · ช่วง ${fmt(I.iv)} · จุดเริ่ม ${fmt(I.start)} · ได้ ${I.selected} รายการ${I.selected<I.n?` <span class="warn">(น้อยกว่า n เพราะรายการใหญ่ถูกจุดสุ่มหลายจุด ${I.multi} รายการ)</span>`:""}`:s.method==="Key items"?`ส่วนที่ไม่ได้ตรวจ ${fmt(I.untested)}${I.pm!=null&&I.untested>=I.pm?' <span class="bad">≥ PM ต้องทำ Analytical หรือสุ่มเพิ่ม</span>':""}`:`ประชากร ${fmt(I.tot)} · n = ${I.n}`}</p>
+     <div class="scroll"><table><thead><tr><th>วันที่</th><th>เลขที่เอกสาร</th><th>รหัส</th><th>รายละเอียด</th><th class="n">ยอดตามบัญชี</th><th>Key</th><th class="n">ยอดที่ตรวจได้</th></tr></thead><tbody>${s.sample.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.doc)}</td><td>${esc(x.code)}</td><td>${esc(x.desc)}</td><td class="n">${fmt(x.amt)}</td><td>${x.key?"✓":""}</td><td><input data-au="${x.row}" value="${esc(s.audited[x.row]??"")}" style="width:130px;text-align:right" placeholder="ยังไม่ตรวจ"></td></tr>`).join("")}</tbody></table></div>
+     <div class="row" style="margin-top:8px"><button class="sec" id="sCsv">ส่งออก CSV</button></div>
+     <div id="sEval">${ev&&ev.done?`<div class="msg ${ev.over?"bad":"ok"}">ประมาณการผลต่างทั้งประชากร ${fmt(ev.proj)} เทียบ TM ${fmt(ev.tm)}: ${ev.over?"เกิน TM":"ไม่เกิน TM"}</div>`:ev?`<div class="msg warn">ยังตรวจไม่ครบ เหลือ ${ev.left} รายการ โปรแกรมยังไม่สรุปผล</div>`:""}</div></div>`;}
+  $("#sampBody").innerHTML=h;
+  $("#fileGL").onchange=async e=>{const f=e.target.files[0];if(f)loadGLFile(await f.arrayBuffer(),f.name);};
+  $("#sLine").onchange=()=>{S._sampLine=$("#sLine").value;renderSamp();};
+  if($("#sRC"))$("#sRC").onclick=()=>{const r=$("#sRR").value.trim();if(!r){banner("กรอกเหตุผลก่อนยืนยัน","warn");return;}s.reconReason=r;s.reconOK=true;renderSamp();};
+  const bind=(id,k)=>{if($(id))$(id).onchange=()=>{s[k]=$(id).value.trim();};};bind("#sTM","tm");bind("#sSeed","seed");bind("#sN","n");bind("#sT","threshold");
+  if($("#sM"))$("#sM").onchange=()=>{s.method=$("#sM").value;};
+  if($("#sGo"))$("#sGo").onclick=()=>{try{["#sTM","#sSeed","#sN","#sT"].forEach(i=>$(i).dispatchEvent(new Event("change")));s.method=$("#sM").value;drawSample(cur);renderSamp();}catch(err){$("#sErr").innerHTML=`<div class="msg bad">${esc(err.message)}</div>`;}};
+  document.querySelectorAll("[data-au]").forEach(i=>i.onchange=()=>{s.audited[i.dataset.au]=i.value.trim()===""?"":num(i.value);const ev=evaluate(cur);$("#sEval").innerHTML=ev&&ev.done?`<div class="msg ${ev.over?"bad":"ok"}">ประมาณการผลต่างทั้งประชากร ${fmt(ev.proj)} เทียบ TM ${fmt(ev.tm)}: ${ev.over?"เกิน TM":"ไม่เกิน TM"}</div>`:`<div class="msg warn">ยังตรวจไม่ครบ เหลือ ${ev.left} รายการ โปรแกรมยังไม่สรุปผล</div>`;});
+  if($("#sCsv"))$("#sCsv").onclick=()=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const lines=[["รายการในงบ","วันที่","เลขที่เอกสาร","รหัสบัญชี","รายละเอียด","ยอดตามบัญชี","Key item","ยอดที่ตรวจได้"].map(q).join(",")].concat(s.sample.map(x=>[cur,x.date,x.doc,x.code,x.desc,x.amt,x.key?"Y":"",s.audited[x.row]??""].map(q).join(",")));download(`sample-${cur}.csv`,"﻿"+lines.join("\r\n"),"text/csv");};
+}
+
+/* ---------------- save / load ---------------- */
+$("#btnSave").onclick=()=>{const name=(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-");download(`audit-project-${name}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S,null,1),"application/json");};
+$("#fileJson").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value="";openJsonText(t);});
+function validateProject(o){const err=[];if(!o||typeof o!=="object")return["ไม่ใช่ JSON object"];if(o.app!==APP_ID)err.push("ไม่ใช่ไฟล์งานของ Audit Project");if(typeof o.version!=="number")err.push("ไม่มีเลขเวอร์ชัน");
+  if(!o.company||typeof o.company!=="object")err.push("ไม่มีข้อมูลกิจการ");if(!o.tb||!Array.isArray(o.tb.accounts))err.push("ไม่มี TB");else if(o.tb.accounts.some(a=>typeof a.code!=="string"||typeof a.cur!=="number"))err.push("โครงสร้าง TB ไม่ถูกต้อง");
+  if(typeof o.mapping!=="object")err.push("ไม่มี Mapping");if(!Array.isArray(o.adj))err.push("ไม่มี ADJ");return err;}
+function openJsonText(t){let o;try{o=JSON.parse(t);}catch(e){banner("อ่านไฟล์ JSON ไม่ได้: "+esc(e.message),"bad",0);return;}const err=validateProject(o);
+  if(err.length){banner("ไฟล์ไม่ถูกต้อง ไม่ได้แทนที่งานปัจจุบัน: "+esc(err.join(" · ")),"bad",0);return;}
+  const b=$("#banner");b.innerHTML=`<div class="msg warn" style="margin:0 16px">ไฟล์ถูกต้อง (${o.tb.accounts.length} บัญชี, ADJ ${o.adj.length} รายการ) แทนที่งานที่เปิดอยู่หรือไม่? <button id="jYes">แทนที่</button> <button class="sec" id="jNo">ยกเลิก</button></div>`;
+  $("#jYes").onclick=()=>{S=Object.assign(newState(),o);S.planning=Object.assign(newState().planning,o.planning||{});b.innerHTML="";banner("เปิดงานแล้ว");render();};$("#jNo").onclick=()=>b.innerHTML="";}
+
+/* ---------------- print ---------------- */
+function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
+$("#btnPrintFS").onclick=()=>printView("#v-fs");$("#btnPrintNotes").onclick=()=>printView("#v-notes");
+
+/* ---------------- render ---------------- */
+function render(){renderCompany();renderUnmapped();
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="plan")renderPlan();if(curTab==="samp")renderSamp();}
+showTab("company");
+window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
+// hooks for scripted testing (no data embedded)
+window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render};
+</script>
+</body>
+</html>
