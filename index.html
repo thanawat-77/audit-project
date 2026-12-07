@@ -20,6 +20,7 @@ header.app button,header.app label.btn,header.app a.btn{background:#fff;color:va
 nav.tabs{display:flex;gap:2px;flex-wrap:wrap;padding:0 12px;background:#e8ebef;border-bottom:1px solid var(--line)}
 nav.tabs button{border:0;background:none;padding:10px 12px;font:inherit;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
 nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+nav.tabs.sub{background:#f5f7f9}nav.tabs.sub button{padding:7px 12px;font-size:13px}
 main{padding:16px;max-width:1280px;margin:0 auto}
 section.view{display:none}section.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
@@ -132,6 +133,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   <label class="btn">เปิดงาน (.json)<input id="fileJson" type="file" accept=".json,application/json" hidden></label>
 </header>
 <nav class="tabs" id="tabs"></nav>
+<nav class="tabs sub" id="subtabs" style="display:none"></nav>
 <div id="banner"></div>
 <main>
 <!-- ข้อมูลกิจการ -->
@@ -195,6 +197,24 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 <!-- Planning -->
 <section class="view" id="v-plan"><div id="planBody"></div></section>
 <section class="view" id="v-planprint"><div id="planPrintBody"></div></section>
+<!-- Tax Cal / Confirm (รอกำหนดเนื้อหา) -->
+<section class="view" id="v-tax"><div class="card"><h2>Tax Cal</h2><p>หน้านี้เตรียมไว้สำหรับการคำนวณภาษีเงินได้นิติบุคคล ยังไม่มีเนื้อหา</p><p class="small">จะทำต่อเมื่อกำหนดขั้นตอนและแบบฟอร์มที่ต้องการแล้ว</p></div></section>
+<section class="view" id="v-conf"><div class="card"><h2>Confirm</h2><p>หน้านี้เตรียมไว้สำหรับงานขอยืนยันยอด (ธนาคาร ลูกหนี้ เจ้าหนี้ และอื่น ๆ) ยังไม่มีเนื้อหา</p><p class="small">จะทำต่อเมื่อกำหนดขั้นตอนและแบบฟอร์มที่ต้องการแล้ว</p></div></section>
+<!-- คู่มือ -->
+<section class="view" id="v-guide"><div class="card"><h2>คู่มือการใช้งาน</h2>
+  <ol style="line-height:1.9;padding-left:20px">
+   <li><b>ข้อมูลงาน</b> กรอกชื่อบริษัท วันสิ้นรอบบัญชี ที่อยู่ ประเภทธุรกิจ (และภาษาอังกฤษ ถ้าจะทำงบภาษาอังกฤษ)</li>
+   <li><b>Trial Balance</b> หัวข้อย่อย "นำเข้า &amp; จับคู่" เลือกไฟล์ TB (.xlsx/.csv) โปรแกรมจัดกลุ่มบัญชีให้อัตโนมัติ ตรวจแล้วกดรับ จากนั้นดู "ตาราง TB" เพื่อเช็กยอดดุล เปลี่ยนรายการในงบ เพิ่ม/แก้บัญชี และกระทบยอดกับ GL</li>
+   <li><b>Adjust Items</b> บันทึกรายการปรับปรุง (AJE) และจัดประเภทใหม่ (RJE) ยอดในงบเปลี่ยนตามทันที</li>
+   <li><b>Materiality</b> เลือก Benchmark กรอก % และเหตุผล แล้วกดบันทึก</li>
+   <li><b>Scoping</b> ดูรายการที่เกิน PM และกำหนด Significant เพิ่มเองพร้อมเหตุผล</li>
+   <li><b>Leadsheet</b> ดูยอดรายบัญชีของแต่ละรายการในงบ (คลิกตัวเลขในงบการเงินเพื่อมาหน้านี้ได้)</li>
+   <li><b>ROMM</b> ประเมินความเสี่ยงสืบเนื่องและการควบคุมรายรายการ Significant โปรแกรมแนะนำวิธีตรวจ</li>
+   <li><b>Sampling</b> นำเข้า GL แล้วสุ่มตัวอย่างตามวิธีที่เลือก</li>
+   <li><b>Summary</b> สรุปการวางแผน พิมพ์เป็น PDF ได้</li>
+   <li><b>Financial Statement</b> งบการเงิน (พิมพ์ / Excel), หมายเหตุ และรายงานผู้สอบบัญชี เลือกภาษาไทย/อังกฤษได้</li>
+  </ol>
+  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด · Tax Cal และ Confirm ยังไม่มีเนื้อหา</p></div></section>
 <!-- Sampling -->
 <section class="view" id="v-samp"><div id="sampBody"></div></section>
 </main>
@@ -356,12 +376,21 @@ function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 
 /* ---------------- tabs ---------------- */
-const TABS=[["company","ข้อมูลกิจการ"],["import","นำเข้า & จับคู่"],["tb","TB"],["adj","ADJ"],["lead","Leadsheet"],["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"],["plan","วางแผน"],["samp","Sampling"]];
+// แถบหัวข้อหลัก: Trial Balance และ Financial Statement มีหัวข้อย่อย; Materiality/Scoping/ROMM/Summary ใช้หน้าวางแผนเดียวกันแต่แสดงเฉพาะส่วนของตน
+const TABS=[["company","ข้อมูลงาน"],["tb","Trial Balance"],["adj","Adjust Items"],["mat","Materiality"],["scope","Scoping"],["lead","Leadsheet"],["romm","ROMM"],["samp","Sampling"],["tax","Tax Cal"],["conf","Confirm"],["sum","Summary"],["fs","Financial Statement"],["guide","คู่มือ"]];
+const SUBTABS={tb:[["import","นำเข้า & จับคู่"],["tb","ตาราง TB"]],fs:[["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"]]};
+const PLAN_PARTS=["mat","scope","romm","sum"];
+const tabGroup=t=>Object.keys(SUBTABS).find(g=>SUBTABS[g].some(x=>x[0]===t))||t;
+const tabView=t=>PLAN_PARTS.includes(t)?"plan":t;
 let curTab="company";
-function showTab(t){curTab=t;document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+t));
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));render();}
+function showTab(t){if(t==="plan")t="mat";curTab=t;const g=tabGroup(t),v=tabView(t);
+  document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===g));
+  const sub=SUBTABS[g];$("#subtabs").innerHTML=sub?sub.map(([k,l])=>`<button data-t="${k}" class="${k===t?"on":""}">${l}</button>`).join(""):"";$("#subtabs").style.display=sub?"":"none";
+  render();}
 $("#tabs").innerHTML=TABS.map(([k,v])=>`<button data-t="${k}">${v}</button>`).join("");
-$("#tabs").addEventListener("click",e=>{const t=e.target.dataset.t;if(t)showTab(t);});
+$("#tabs").addEventListener("click",e=>{const t=e.target.dataset.t;if(t)showTab(t==="tb"&&!S.tb.accounts.length?"import":t);});
+$("#subtabs").addEventListener("click",e=>{const t=e.target.dataset.t;if(t)showTab(t);});
 
 /* ---------------- computation ---------------- */
 function accMap(){const m={};for(const a of S.tb.accounts)m[a.code]=a;return m;}
@@ -547,7 +576,7 @@ function renderUnmapped(){
     <div class="row noprint" style="margin-bottom:8px"><button id="amAll">ยืนยันทั้งหมด (${drafts.length})</button>${low.length&&low.length<drafts.length?`<button class="sec" id="amHigh">ยืนยันเฉพาะความมั่นใจสูง (${drafts.length-low.length})</button>`:""}<button class="danger" id="amClear">ล้างร่างอัตโนมัติ</button></div>
     <div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ (ร่าง)</th><th>เหตุผล</th></tr></thead><tbody>${drafts.map(a=>{const g=AM[a.code];return`<tr${g.conf==="low"?' style="background:#fff8d6"':""}><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-am="${esc(a.code)}">${opt(g.line)}</select></td><td class="small">${esc(g.why)}</td></tr>`;}).join("")}</tbody></table></div>`;
   if(none.length)h+=`<p class="small" style="margin-top:10px">เลือกรายการในงบเองสำหรับบัญชีต่อไปนี้ (จัดกลุ่มอัตโนมัติไม่ได้ เช่น รหัสไม่ได้ขึ้นต้นด้วย 1–5)${S.tb.accounts.length?' <button class="sec" id="amRun">ลองจัดกลุ่มอัตโนมัติอีกครั้ง</button>':""}</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ</th></tr>${none.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-map="${esc(a.code)}">${opt("")}</select></td></tr>`).join("")}</table>`;
-  const mapped=S.tb.accounts.length-un.length;if(mapped&&un.length)h+=`<p class="small">จับคู่แล้ว ${mapped} บัญชี · แก้การจับคู่ที่ยืนยันแล้วได้ที่แท็บ TB</p>`;
+  const mapped=S.tb.accounts.length-un.length;if(mapped&&un.length)h+=`<p class="small">จับคู่แล้ว ${mapped} บัญชี · แก้การจับคู่ที่ยืนยันแล้วได้ที่ Trial Balance &gt; ตาราง TB</p>`;
   $("#unmapped").innerHTML=h;
   $("#unmapped").querySelectorAll("select[data-map]").forEach(s=>s.onchange=()=>{if(s.value){S.mapping[s.dataset.map]=s.value;render();}});
   $("#unmapped").querySelectorAll("select[data-am]").forEach(s=>s.onchange=()=>{const g=AM[s.dataset.am];if(s.value){g.line=s.value;g.why="ผู้ใช้เลือกเอง";g.conf="user";}});
@@ -1049,7 +1078,7 @@ function renderPlan(){
   if(!S.tb.accounts.length){$("#planBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';return;}
   const P=S.planning,B=benchmarks(),M=materiality();
   const bRows=Object.entries(B).map(([k,v])=>`<tr><td><label style="flex-direction:row;gap:6px;color:inherit"><input type="radio" name="bm" value="${esc(k)}" ${P.benchmark===k?"checked":""}> ${esc(k)}</label>${v<=0?' <span class="badge warn">ติดลบ/ศูนย์</span>':""}</td><td class="n">${fmt(v)}</td></tr>`).join("");
-  let h=`<div class="card"><h2>1) Materiality (คำนวณจาก TB หลังปรับปรุง ปี ${esc(yLabel("cur"))})</h2>
+  let h=`<div class="card" data-part="mat"><h2>Materiality (คำนวณจาก TB หลังปรับปรุง ปี ${esc(yLabel("cur"))})</h2>
    <div class="grid2"><div><table><tr><th>Benchmark (ผู้ใช้เลือก)</th><th class="n">ยอด</th></tr>${bRows}</table></div>
    <div><div class="row"><label>% ของ Benchmark<input id="pPct" value="${esc(P.pct)}" style="width:90px" placeholder="กรอกเอง"></label><label>PM % ของ OM<input id="pPm" value="${esc(P.pmPct)}" style="width:80px"></label><label>CTT % ของ OM<input id="pCtt" value="${esc(P.cttPct)}" style="width:80px"></label></div>
    <label style="margin-top:8px">เหตุผลที่เลือก Benchmark (บังคับ)<textarea id="pReason" rows="3" style="width:100%">${esc(P.reason)}</textarea></label>
@@ -1057,16 +1086,17 @@ function renderPlan(){
    ${P.benchmark&&(B[P.benchmark]||0)<=0?`<div class="msg warn">Benchmark ที่เลือกติดลบหรือเป็นศูนย์ (${fmt(B[P.benchmark])}) โปรแกรมคำนวณด้วยค่าสัมบูรณ์ ควรพิจารณาว่าเหมาะสมหรือไม่</div>`:""}
    <div class="grid2" style="margin-top:10px"><div class="kpi">OM<b id="kOM">${M.om!=null?fmt(M.om):"-"}</b></div><div class="kpi">PM<b id="kPM">${M.pm!=null?fmt(M.pm):"-"}</b></div><div class="kpi">CTT<b id="kCTT">${M.ctt!=null?fmt(M.ctt):"-"}</b></div></div></div>`;
   const items=[...LINES.map(l=>l.name)].filter(n=>n!==RE_LINE);
-  h+=`<div class="card"><h2>2) Scoping (เทียบ PM)</h2><div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ยอด ${esc(yLabel("cur"))}</th><th>เกิน PM</th><th>Significant (กำหนดเอง)</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>${items.map(n=>{const s=lineSig(n,M.pm);
+  h+=`<div class="card" data-part="scope"><h2>Scoping (เทียบ PM)</h2>${M.pm==null?'<div class="msg warn">ยังไม่ได้กำหนด Materiality ไปที่หัวข้อ Materiality ก่อน</div>':""}<div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ยอด ${esc(yLabel("cur"))}</th><th>เกิน PM</th><th>Significant (กำหนดเอง)</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>${items.map(n=>{const s=lineSig(n,M.pm);
     return`<tr><td>${esc(n)}</td><td class="n">${fmt(s.v)}</td><td>${s.auto?'<span class="bad">เกิน</span>':"-"}</td><td><input type="checkbox" data-sig="${esc(n)}" ${s.man?"checked":""}></td><td><input data-sigr="${esc(n)}" value="${esc(P.sigReason[n]||"")}" style="width:100%"></td><td>${s.sig?'<b>Significant</b>':""}</td></tr>`;}).join("")}</tbody></table></div></div>`;
   const sigs=items.filter(n=>lineSig(n,M.pm).sig);
-  h+=`<div class="card"><h2>3) ROMM (เฉพาะรายการ Significant)</h2>${sigs.length?sigs.map(n=>{const R=rommOf(n);const rev=isRevenue(n);
+  h+=`<div class="card" data-part="romm"><h2>ROMM (เฉพาะรายการ Significant)</h2>${sigs.length?sigs.map(n=>{const R=rommOf(n);const rev=isRevenue(n);
     return`<h3 style="font-size:14px;margin:12px 0 4px">${esc(n)}${rev?' <span class="badge">ข้อสันนิษฐานความเสี่ยงการรับรู้รายได้</span>':""}</h3><table><tr><th>Assertion</th><th>ความเสี่ยงสืบเนื่อง</th><th>ความเสี่ยงการควบคุม</th><th>ROMM</th><th>วิธีตรวจ</th></tr>${ASSERTIONS.map(a=>{const r=R[a];
      const sel=(f,v)=>`<select data-r="${esc(n)}" data-a="${a}" data-f="${f}"><option value="">—</option>${LEVELS.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("")}</select>`;
      return`<tr><td>${a}</td><td>${sel("ir",r.ir)}</td><td>${sel("cr",r.cr)}</td><td><b>${r.romm||"-"}</b></td><td><select data-r="${esc(n)}" data-a="${a}" data-f="method"><option value="">—</option>${METHOD_OPTS.map(x=>`<option ${x===r.method?"selected":""}>${x}</option>`).join("")}</select>${r.romm&&r.method!==METHODS[r.romm]?` <span class="small">(แนะนำ ${METHODS[r.romm]})</span>`:""}</td></tr>`;}).join("")}</table>
      ${rev?`<label class="small">เหตุผลที่ลดความเสี่ยงสืบเนื่องของรายได้ (ต้องกรอกก่อนลดจาก สูง)<input data-irr="${esc(n)}" value="${esc(P.irReason[n]||"")}" style="width:100%"></label>`:""}`;}).join(""):'<p class="small">ยังไม่มีรายการ Significant (เลือก Benchmark และกรอก % ก่อน)</p>'}</div>`;
-  h+=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">4) สรุปการวางแผน</h2><button class="sec noprint" id="pPrint">พิมพ์สรุปการวางแผน / PDF</button></div>${planSummaryHTML()}</div>`;
+  h+=`<div class="card" data-part="sum"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Summary: สรุปการวางแผน</h2><button class="sec noprint" id="pPrint">พิมพ์สรุปการวางแผน / PDF</button></div>${planSummaryHTML()}</div>`;
   $("#planBody").innerHTML=h;
+  const part=PLAN_PARTS.includes(curTab)?curTab:"mat";$("#planBody").querySelectorAll("[data-part]").forEach(c=>c.style.display=c.dataset.part===part?"":"none");
   $("#pPrint").onclick=printPlan;
   document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>{P.benchmark=r.value;renderPlan();});
   $("#pPct").onchange=()=>{P.pct=$("#pPct").value.trim();renderPlan();};
@@ -1120,7 +1150,7 @@ function drawSample(line){const s=sampState(line);const Pp=population(line,s.sid
   if(!reconOk(s,Pp))throw new Error("ผลรวม GL ไม่เท่ายอด TB ก่อนปรับปรุง ต้องยืนยันพร้อมเหตุผลก่อนสุ่ม");
   const items=Pp.items,tot=Pp.total;if(!items.length)throw new Error("ไม่มีรายการในประชากรให้สุ่ม (ลองเปลี่ยนด้านที่สุ่ม)");const M=materiality();
   let sel=[],info={};const m=s.method;
-  if(m.startsWith("MUS")){const conf=m.match(/\d+/)[0];s.conf=conf;const tm=num(s.tm)||M.pm;if(!tm)throw new Error("ต้องมี TM (PM จากแท็บวางแผน หรือกรอกเอง)");if(!String(s.seed).trim())throw new Error("กรอก seed");
+  if(m.startsWith("MUS")){const conf=m.match(/\d+/)[0];s.conf=conf;const tm=num(s.tm)||M.pm;if(!tm)throw new Error("ต้องมี TM (PM จากหัวข้อ Materiality หรือกรอกเอง)");if(!String(s.seed).trim())throw new Error("กรอก seed");
     const n=Math.ceil(tot*CF[conf]/tm-1e-9);const iv=tot/n;const R=rng(s.seed);const start=R()*iv;let cum=0,k=0;const pts=[];for(let j=0;j<n;j++)pts.push(start+j*iv);
     for(const r of items){const a=Math.abs(r.amt);const lo=cum,hi=cum+a;let hits=0;while(k<pts.length&&pts[k]<hi){if(pts[k]>=lo)hits++;k++;}cum=hi;if(hits||a>=iv)sel.push(Object.assign({},r,{key:a>=iv,hits}));}
     info={tot,n,iv,tm,cf:CF[conf],start,selected:sel.length,multi:sel.filter(x=>x.hits>1).length};}
@@ -1167,7 +1197,7 @@ function renderSamp(){
      <p class="small">ประชากรสำหรับสุ่ม: <b>${Pp.items.length.toLocaleString()}</b> รายการ รวม <b>${fmt(Pp.total)}</b> (${SIDES[s.side]}) · ไม่นำมาสุ่ม: ยอดยกมา ${Pp.opening.length} แถว${s.side!=="abs"?` · อีกด้าน ${Pp.opp.length} รายการ ${fmt(Pp.opp.reduce((t,r)=>t+r.amt,0))}`:""}</p></div>`;
     h+=`<div class="card"><h2>วิธีสุ่ม</h2><div class="row"><label>วิธี<select id="sM">${["","MUS 95%","MUS 90%","MUS 80%","Random","Key items"].map(x=>`<option ${x===s.method?"selected":""} value="${x}">${x||"— เลือก —"}</option>`).join("")}</select></label>
       <label>TM<input id="sTM" value="${esc(s.tm)}" style="width:130px"></label><label>seed<input id="sSeed" value="${esc(s.seed)}" style="width:110px"></label><label>n (Random)<input id="sN" value="${esc(s.n)}" style="width:80px"></label><label>ค่าขั้นต่ำ Key item<input id="sT" value="${esc(s.threshold)}" style="width:130px"></label>
-      <button id="sGo" ${ok?"":"disabled"}>${s.sample.length?"สุ่มใหม่":"สุ่มตัวอย่าง"}</button></div><p class="small">ค่าเริ่มของวิธีมาจากแท็บวางแผน (${esc(defaultMethodFor(cur)||"ยังไม่ได้กำหนด")}) · MUS: n = ประชากร × CF ÷ TM (95%=3.0, 90%=2.3, 80%=1.6) · seed เดิม + ข้อมูลเดิม = ตัวอย่างชุดเดิม</p><div id="sErr"></div></div>`;}
+      <button id="sGo" ${ok?"":"disabled"}>${s.sample.length?"สุ่มใหม่":"สุ่มตัวอย่าง"}</button></div><p class="small">ค่าเริ่มของวิธีมาจากหัวข้อ ROMM (${esc(defaultMethodFor(cur)||"ยังไม่ได้กำหนด")}) · MUS: n = ประชากร × CF ÷ TM (95%=3.0, 90%=2.3, 80%=1.6) · seed เดิม + ข้อมูลเดิม = ตัวอย่างชุดเดิม</p><div id="sErr"></div></div>`;}
   else if(!GL)h+='<div class="card small">นำเข้า GL เพื่อเริ่มสุ่มตัวอย่าง</div>';
   if(s.sample.length){const I=s.info||{};const ev=evaluate(cur);const st=sampStale(cur);
     h+=`<div class="card"><h2>ตัวอย่าง (${s.sample.length} รายการ)</h2>${st.map(w=>`<div class="msg warn">${esc(w)}</div>`).join("")}<p class="small">${s.method.startsWith("MUS")?`ประชากร ${fmt(I.tot)} · n = ${I.n} · ช่วง ${fmt(I.iv)} · จุดเริ่ม ${fmt(I.start)} · ได้ ${I.selected} รายการ${I.selected<I.n?` <span class="warn">(น้อยกว่า n เพราะรายการใหญ่ถูกจุดสุ่มหลายจุด ${I.multi} รายการ)</span>`:""}`:s.method==="Key items"?`ส่วนที่ไม่ได้ตรวจ ${fmt(I.untested)}${I.pm!=null&&I.untested>=I.pm?' <span class="bad">≥ PM ต้องทำ Analytical หรือสุ่มเพิ่ม</span>':""}`:`ประชากร ${fmt(I.tot)} · n = ${I.n}`}${s.drawnAt?` · สุ่มเมื่อ ${esc(new Date(s.drawnAt).toLocaleString("th-TH"))}`:""}</p>
@@ -1353,7 +1383,7 @@ $("#btnXlsxFS").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้�
 
 /* ---------------- render ---------------- */
 function render(){renderCompany();renderUnmapped();
-  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(curTab==="plan")renderPlan();if(curTab==="samp")renderSamp();}
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab==="samp")renderSamp();}
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
