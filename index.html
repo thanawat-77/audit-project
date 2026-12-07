@@ -131,7 +131,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
     <div class="row"><label>เลือกไฟล์<input id="fileMap" type="file" accept=".xlsx,.xls,.csv"></label></div>
     <div id="mapResult"></div>
   </div>
-  <div class="card"><h2>3) บัญชีที่ยังไม่มีรายการในงบ</h2><div id="unmapped"></div></div>
+  <div class="card"><h2>3) จัดกลุ่มบัญชี (Grouping) และบัญชีที่ยังไม่มีรายการในงบ</h2><div id="unmapped"></div></div>
 </section>
 <!-- TB -->
 <section class="view" id="v-tb"><div class="card"><h2>งบทดลอง</h2><div id="tbChecks"></div><div id="tbTable"></div></div></section>
@@ -155,7 +155,8 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 <!-- Notes -->
 <section class="view" id="v-notes">
   <div class="card noprint"><div class="row"><button id="btnPrintNotes">พิมพ์หมายเหตุ / บันทึก PDF</button><span id="pendCount"></span><button class="sec" id="btnResetNotes" title="คืนข้อความมาตรฐานทั้งหมด">คืนข้อความมาตรฐาน</button></div>
-  <p class="small">คลิกที่ข้อความเพื่อแก้ไข จุด [รอข้อมูล: ...] จะเน้นสีหลังออกจากช่อง ตารางตัวเลขคำนวณจาก TB หลังปรับปรุง</p></div>
+  <p class="small">คลิกที่ข้อความเพื่อแก้ไข จุด [รอข้อมูล: ...] จะเน้นสีหลังออกจากช่อง ตารางตัวเลขคำนวณจาก TB หลังปรับปรุง</p>
+  <details id="noteToggleBox" style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">เปิด/ปิดหมายเหตุแต่ละข้อ</summary><div id="noteToggles" style="margin-top:6px"></div></details></div>
   <div id="notesBody" class="npage"></div>
 </section>
 <!-- Planning -->
@@ -221,6 +222,7 @@ let S = newState();
 let tbWB = null, tbFileName = "", GL = null;
 function newState(){return{app:APP_ID,version:APP_VER,company:{name:"",yearEnd:"",address:"",business:""},
   tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},leadNotes:{},notesText:{},
+  autoMap:{},noteHidden:{},
   planning:{benchmark:"",pct:"",pmPct:75,cttPct:5,reason:"",saved:false,manualSig:{},sigReason:{},romm:{},irReason:{}},
   sampling:{}};}
 
@@ -293,7 +295,18 @@ function renderCompany(){$("#coName").value=S.company.name;$("#coEnd").value=S.c
 
 /* ---------------- TB import ---------------- */
 $("#fileTB").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;await loadTBFile(await f.arrayBuffer(),f.name);e.target.value="";});
+// ตรวจชนิดไฟล์จากเนื้อไฟล์จริง (ไม่ใช่แค่นามสกุล) ก่อนส่งให้ SheetJS: กันกรณีเลือก PDF หรือไฟล์อื่น แล้วโปรแกรมอ่านเป็นข้อความทีละบรรทัด
+function sheetFileError(ab,name){
+  const b=new Uint8Array(ab.slice(0,1024)),ext=(String(name).split(".").pop()||"").toLowerCase();
+  if(!b.length)return"ไฟล์ว่างเปล่า";
+  if(b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46)return`ไฟล์ "${name}" เป็น PDF ไม่ใช่ Excel · กรุณาใช้ไฟล์ Excel (.xlsx/.xls) หรือ .csv ที่ export จากโปรแกรมบัญชี (ไม่ใช่ไฟล์ที่ Save as PDF)`;
+  const zip=b[0]===0x50&&b[1]===0x4B,ole=b[0]===0xD0&&b[1]===0xCF&&b[2]===0x11&&b[3]===0xE0;
+  if(!["xlsx","xlsm","xls","csv"].includes(ext))return`ไม่รองรับไฟล์ .${ext} · ใช้ได้เฉพาะ .xlsx .xls หรือ .csv`;
+  if((ext==="xlsx"||ext==="xlsm")&&!zip)return`ไฟล์ "${name}" ใช้นามสกุล .${ext} แต่เนื้อไฟล์ไม่ใช่ Excel (อาจเป็นไฟล์ชนิดอื่นที่ถูกเปลี่ยนชื่อ) · กรุณาเปิดใน Excel แล้ว Save As เป็น .xlsx ใหม่`;
+  if(!zip&&!ole&&b.some(x=>x===0))return`ไฟล์ "${name}" ไม่ใช่ตารางข้อมูลที่อ่านได้ · กรุณาใช้ไฟล์ Excel (.xlsx/.xls) หรือ .csv`;
+  return"";}
 async function loadTBFile(ab,name){
+  const fe=sheetFileError(ab,name);if(fe){tbWB=null;$("#tbSetup").innerHTML=`<div class="msg bad">${esc(fe)}</div>`;banner(esc(fe),"bad",0);return;}
   tbWB=XLSX.read(ab,{type:"array",cellDates:true});tbFileName=name;
   const years=tbWB.SheetNames.filter(n=>/^\d{4}$/.test(n.trim())).sort((a,b)=>b-a);
   const cur=years[0]||tbWB.SheetNames[0], py=years[1]||"";
@@ -334,12 +347,59 @@ function doImportTB(){
   for(const r of py){if(m.has(r.code)){const a=m.get(r.code);a.py=r2(a.py+r.amt);if(a._pySeen)a.dupPy=true;a._pySeen=true;}else m.set(r.code,{code:r.code,name:r.name,cur:0,py:r.amt,_pySeen:true});}
   const dupCodes=[...new Set(cur.map(r=>r.code).filter((c,i,a)=>a.indexOf(c)!==i))];
   S.tb={curLabel:/^\d{4}$/.test(cs)?cs:"",pyLabel:/^\d{4}$/.test(ps)?ps:"",accounts:[...m.values()].map(a=>({code:a.code,name:a.name,cur:r2(a.cur),py:r2(a.py)})),source:tbFileName,dupCodes};
-  banner(`นำเข้า TB แล้ว ${S.tb.accounts.length} บัญชี (ปีปัจจุบัน: ${esc(cs)}${ps?` · ปีเปรียบเทียบ: ${esc(ps)}`:""})`);render();
+  const na=buildAutoMap(),nl=Object.values(S.autoMap).filter(g=>g.conf==="low").length;
+  banner(`นำเข้า TB แล้ว ${S.tb.accounts.length} บัญชี (ปีปัจจุบัน: ${esc(cs)}${ps?` · ปีเปรียบเทียบ: ${esc(ps)}`:""})${na?` · <b>จัดกลุ่มอัตโนมัติ ${na} บัญชี</b>${nl?` (ความมั่นใจต่ำ ${nl})`:""} ตรวจแล้วกดยืนยันที่ข้อ 3 ด้านล่าง`:""}`,"ok",12000);render();
 }
+
+/* ---------------- Auto-grouping ----------------
+   เดารายการในงบจากหมวดของรหัสบัญชี (หลักแรก 1 สินทรัพย์ · 2 หนี้สิน · 3 ส่วนของผู้ถือหุ้น · 4 รายได้ · 5 ค่าใช้จ่าย)
+   แล้วใช้คำในชื่อบัญชีเลือกบรรทัด กฎเรียงจากเฉพาะเจาะจงไปทั่วไป กฎแรกที่ตรงชนะ
+   ผลเป็น "ร่าง" ใน S.autoMap ยังไม่รวมในงบจนกว่าผู้ใช้กดยืนยัน */
+const AUTO_RULES={
+ "1":[[/ค้ำประกัน|ติดภาระ|มีภาระ/,"เงินฝากธนาคารที่มีภาระค้ำประกัน"],
+      [/มัดจำ|เงินประกัน|ไม่หมุนเวียน|ระยะยาว/,"สินทรัพย์ไม่หมุนเวียนอื่น"],
+      [/โปรแกรม|ซอฟต์แวร์|ซอฟแวร์|ลิขสิทธิ์|เครื่องหมายการค้า|สิทธิการใช้|ค่าตัดจำหน่ายสะสม|ไม่มีตัวตน/,"สินทรัพย์ไม่มีตัวตน"],
+      [/ที่ดิน|อาคาร|ส่วนปรับปรุง|อุปกรณ์|เครื่องใช้|เครื่องจักร|ยานพาหนะ|รถยนต์|คอมพิวเตอร์|เฟอร์นิเจอร์|ค่าเสื่อมราคาสะสม|งานระหว่างก่อสร้าง|สินทรัพย์ถาวร/,"ที่ดิน อาคารและอุปกรณ์"],
+      [/ภาษีซื้อ/,"สินทรัพย์หมุนเวียนอื่น"],
+      [/เงินให้กู้ยืม|เงินให้กู้/,"เงินให้กู้ยืมระยะสั้น"],
+      [/ลูกหนี้|เช็ครับ|หนี้สงสัยจะสูญ|ทดรอง|จ่ายล่วงหน้า|ค้างรับ|หัก ณ ที่จ่าย|ถูกหัก|ภ\.ง\.ด/,"ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น"],
+      [/สินค้า|วัตถุดิบ|งานระหว่างทำ|วัสดุ/,"สินค้าคงเหลือ"],
+      [/เงินสด|เงินฝาก|ธนาคาร/,"เงินสดและรายการเทียบเท่าเงินสด"]],
+ "2":[[/ภาษีเงินได้นิติบุคคลค้างจ่าย|ภาษีเงินได้ค้างจ่าย/,"หนี้สินหมุนเวียนอื่น"],
+      [/(เช่าซื้อ|สัญญาเช่า|ดอกเบี้ยรอตัดจ่าย|เงินกู้).*(ถึงกำหนด|หนึ่งปี|1 ปี)/,"ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี"],
+      [/เบิกเกินบัญชี|ตั๋วสัญญาใช้เงิน|ตั๋วเงินจ่าย|ทรัสต์รีซีท|trust receipt|เงินกู้ยืมระยะสั้น.*(ธนาคาร|สถาบันการเงิน)/i,"เงินเบิกเกินบัญชีและเงินกู้ยืมระยะสั้นจากสถาบันการเงิน"],
+      [/เช่าซื้อ|สัญญาเช่า|ดอกเบี้ยรอตัดจ่าย|เงินกู้ยืมระยะยาว/,"เงินกู้ยืมระยะยาว"],
+      [/ผลประโยชน์พนักงาน|เกษียณ/,"ประมาณการหนี้สินสำหรับผลประโยชน์พนักงาน"],
+      [/เงินกู้ยืม|เงินกู้/,"เงินกู้ยืมระยะสั้น"],
+      [/เจ้าหนี้|ค้างจ่าย|เช็คจ่าย|รับล่วงหน้า|ภาษีขาย|ภาษีมูลค่าเพิ่ม|หัก ณ ที่จ่าย|ประกันสังคม|เงินมัดจำรับ/,"เจ้าหนี้การค้าและเจ้าหนี้หมุนเวียนอื่น"]],
+ "3":[[/ทุน/,"ทุนที่ออกและชำระแล้ว"],[/กำไร|ขาดทุน|สำรอง|จัดสรร/,"กำไร (ขาดทุน) สะสม"]],
+ "4":[[/อัตราแลกเปลี่ยน/,NET_LINE],
+      [/ดอกเบี้ย|เงินปันผล|ค่าเช่า|จำหน่ายทรัพย์|จำหน่ายสินทรัพย์|ขายทรัพย์|ขายสินทรัพย์|รายได้อื่น|เบ็ดเตล็ด|หนี้สูญได้รับคืน/,"รายได้อื่น"],
+      [/บริการ|ติดตั้ง|ค่าซ่อม|ค่าที่ปรึกษา/,"รายได้จากการให้บริการ"],
+      [/ขาย|รับคืน|ส่วนลด/,"รายได้จากการขาย"]],
+ "5":[[/อัตราแลกเปลี่ยน/,NET_LINE],
+      [/ภาษีเงินได้นิติบุคคล|ภาษีเงินได้$/,"ภาษีเงินได้"],
+      [/ดอกเบี้ยจ่าย|ต้นทุนทางการเงิน/,"ต้นทุนทางการเงิน"],
+      [/ต้นทุน.*บริการ|ต้นทุนค่าบริการ/,"ต้นทุนการให้บริการ"],
+      [/ต้นทุนขาย|ซื้อสินค้า|^ซื้อ|ขนส่งเข้า|สินค้าล้าสมัย|ส่วนลดรับ|ค่าแรงทางตรง|ต้นทุนสินค้า/,"ต้นทุนขาย"],
+      [/พนักงานขาย|นายหน้า|โฆษณา|ส่งเสริมการขาย|ขนส่งออก|ค่ารับรอง|การตลาด/,"ค่าใช้จ่ายในการขาย"]]
+};
+// ไม่มีคำในชื่อตรงกฎ: ใช้ค่าตั้งต้นตามหมวด (ความมั่นใจต่ำ)
+const AUTO_DEFAULT={"1":["11","สินทรัพย์หมุนเวียนอื่น","สินทรัพย์ไม่หมุนเวียนอื่น"],"2":["21","หนี้สินหมุนเวียนอื่น","เงินกู้ยืมระยะยาว"],"3":[null,"กำไร (ขาดทุน) สะสม"],"4":[null,"รายได้อื่น"],"5":["51","ต้นทุนขาย","ค่าใช้จ่ายในการบริหาร"]};
+const CLASS_TH={"1":"สินทรัพย์","2":"หนี้สิน","3":"ส่วนของผู้ถือหุ้น","4":"รายได้","5":"ค่าใช้จ่าย"};
+function autoGroup(a){
+  const k=String(a.code).trim()[0],name=String(a.name||"");if(!AUTO_RULES[k])return null;
+  for(const [re,line] of AUTO_RULES[k]){const m=name.match(re);if(m)return{line,why:`${CLASS_TH[k]} · ชื่อมีคำว่า "${m[0]}"`,conf:"high"};}
+  const d=AUTO_DEFAULT[k];const line=d[0]==null?d[1]:(String(a.code).startsWith(d[0])?d[1]:d[2]);
+  return{line,why:`${CLASS_TH[k]} · ไม่พบคำที่รู้จัก ใช้ค่าตั้งต้นตามรหัส`,conf:"low"};
+}
+function buildAutoMap(){S.autoMap={};for(const a of S.tb.accounts){if(S.mapping[a.code])continue;const g=autoGroup(a);if(g)S.autoMap[a.code]=g;}return Object.keys(S.autoMap).length;}
+function acceptAuto(codes){for(const c of codes){const g=S.autoMap[c];if(g){S.mapping[c]=g.line;delete S.autoMap[c];}}}
 
 /* ---------------- Mapping import ---------------- */
 $("#fileMap").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;loadMappingFile(await f.arrayBuffer(),f.name);e.target.value="";});
 function loadMappingFile(ab,name){
+  const fe=sheetFileError(ab,name);if(fe){$("#mapResult").innerHTML=`<div class="msg bad">${esc(fe)}</div>`;return;}
   const wb=XLSX.read(ab,{type:"array"});const sn=wb.SheetNames.find(n=>/mapping/i.test(n))||wb.SheetNames[0];
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
   let hi=rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>String(v).trim()==="รายการในงบ"));
@@ -356,6 +416,7 @@ function loadMappingFile(ab,name){
       drafts[key].lines.push({code:"",line,dr:v>0?r2(v):0,cr:v<0?r2(-v):0});}
   }
   S.mapping=Object.assign({},S.mapping,mapping);S.mappingSource=name+" / "+sn;
+  for(const c of Object.keys(mapping))delete (S.autoMap||{})[c]; // ไฟล์ Mapping มีผลเหนือร่างอัตโนมัติ
   S.rjeDrafts=Object.values(drafts).filter(d=>d.lines.length);
   $("#mapResult").innerHTML=`<div class="msg ok">จับคู่แล้ว ${n} บัญชี จากชีต ${esc(sn)} · ข้ามแถวที่ไม่มีรหัส ${skipped} แถว · ร่าง RJE ${S.rjeDrafts.length} รายการ</div>`+
     (bad.length?`<div class="msg warn">แถวที่ชื่อรายการในงบไม่อยู่ในรายการย่อ DBD 2566 (ไม่ได้จับคู่ ให้เลือกเอง): ${bad.map(b=>`${esc(b.code)} → "${esc(b.line)}" (แถว ${b.row})`).join(", ")}</div>`:"");
@@ -364,13 +425,29 @@ function loadMappingFile(ab,name){
 function renderUnmapped(){
   const un=S.tb.accounts.filter(a=>!S.mapping[a.code]);
   if(!S.tb.accounts.length){$("#unmapped").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';return;}
-  $("#unmapped").innerHTML=un.length?`<p class="small">เลือกรายการในงบเองสำหรับบัญชีต่อไปนี้ (โปรแกรมไม่เดาให้)</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ</th></tr>${un.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-map="${esc(a.code)}"><option value="">— เลือก —</option>${ALL_TARGETS.map(t=>`<option>${esc(t)}</option>`).join("")}</select></td></tr>`).join("")}</table>`:'<div class="msg ok">ทุกบัญชีมีรายการในงบแล้ว</div>';
+  S.autoMap=S.autoMap||{};const AM=S.autoMap;
+  const drafts=un.filter(a=>AM[a.code]),none=un.filter(a=>!AM[a.code]),low=drafts.filter(a=>AM[a.code].conf==="low");
+  const opt=sel=>`<option value="">— เลือก —</option>${ALL_TARGETS.map(t=>`<option ${t===sel?"selected":""}>${esc(t)}</option>`).join("")}`;
+  let h="";
+  if(!un.length)h='<div class="msg ok">ทุกบัญชีมีรายการในงบแล้ว</div>';
+  if(drafts.length)h+=`<div class="msg warn">ร่างจัดกลุ่มอัตโนมัติ ${drafts.length} บัญชี ยังไม่รวมในงบ · ตรวจรายการในงบแต่ละบัญชี แก้ได้ในช่องเลือก แล้วกดยืนยัน${low.length?` · <b>ความมั่นใจต่ำ ${low.length} บัญชี (พื้นเหลือง)</b> ควรตรวจเป็นพิเศษ`:""}</div>
+    <div class="row noprint" style="margin-bottom:8px"><button id="amAll">ยืนยันทั้งหมด (${drafts.length})</button>${low.length&&low.length<drafts.length?`<button class="sec" id="amHigh">ยืนยันเฉพาะความมั่นใจสูง (${drafts.length-low.length})</button>`:""}<button class="danger" id="amClear">ล้างร่างอัตโนมัติ</button></div>
+    <div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ (ร่าง)</th><th>เหตุผล</th></tr></thead><tbody>${drafts.map(a=>{const g=AM[a.code];return`<tr${g.conf==="low"?' style="background:#fff8d6"':""}><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-am="${esc(a.code)}">${opt(g.line)}</select></td><td class="small">${esc(g.why)}</td></tr>`;}).join("")}</tbody></table></div>`;
+  if(none.length)h+=`<p class="small" style="margin-top:10px">เลือกรายการในงบเองสำหรับบัญชีต่อไปนี้ (จัดกลุ่มอัตโนมัติไม่ได้ เช่น รหัสไม่ได้ขึ้นต้นด้วย 1–5)${S.tb.accounts.length?' <button class="sec" id="amRun">ลองจัดกลุ่มอัตโนมัติอีกครั้ง</button>':""}</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอดปีปัจจุบัน</th><th>รายการในงบ</th></tr>${none.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td class="n">${fmt(a.cur)}</td><td><select data-map="${esc(a.code)}">${opt("")}</select></td></tr>`).join("")}</table>`;
+  const mapped=S.tb.accounts.length-un.length;if(mapped&&un.length)h+=`<p class="small">จับคู่แล้ว ${mapped} บัญชี · แก้การจับคู่ที่ยืนยันแล้วได้ที่แท็บ TB</p>`;
+  $("#unmapped").innerHTML=h;
   $("#unmapped").querySelectorAll("select[data-map]").forEach(s=>s.onchange=()=>{if(s.value){S.mapping[s.dataset.map]=s.value;render();}});
+  $("#unmapped").querySelectorAll("select[data-am]").forEach(s=>s.onchange=()=>{const g=AM[s.dataset.am];if(s.value){g.line=s.value;g.why="ผู้ใช้เลือกเอง";g.conf="user";}});
+  if($("#amAll"))$("#amAll").onclick=()=>{acceptAuto(drafts.map(a=>a.code));banner(`ยืนยันการจัดกลุ่ม ${drafts.length} บัญชีแล้ว`);render();};
+  if($("#amHigh"))$("#amHigh").onclick=()=>{acceptAuto(drafts.filter(a=>AM[a.code].conf!=="low").map(a=>a.code));render();};
+  if($("#amClear"))$("#amClear").onclick=()=>{S.autoMap={};render();};
+  if($("#amRun"))$("#amRun").onclick=()=>{const n=buildAutoMap();banner(n?`จัดกลุ่มอัตโนมัติ ${n} บัญชี`:"จัดกลุ่มอัตโนมัติไม่ได้เพิ่ม","ok");render();};
 }
 
 /* ---------------- TB view ---------------- */
 function renderTB(){
   if(!S.tb.accounts.length){$("#tbChecks").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';$("#tbTable").innerHTML="";return;}
+  setTimeout(()=>$("#tbTable").querySelectorAll("select[data-tbmap]").forEach(s=>s.onchange=()=>{const c=s.dataset.tbmap;if(s.value)S.mapping[c]=s.value;else delete S.mapping[c];render();}),0);
   const aa=adjByAcct("cur"),ap=adjByAcct("py");const C=compute();
   const sc=r2(S.tb.accounts.reduce((t,a)=>t+a.cur,0)),sp=r2(S.tb.accounts.reduce((t,a)=>t+a.py,0));
   const sa=r2(S.tb.accounts.reduce((t,a)=>t+a.cur+(aa[a.code]||0),0));
@@ -378,7 +455,7 @@ function renderTB(){
   const chk=(ok,t)=>`<div class="msg ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`;
   $("#tbChecks").innerHTML=chk(Math.abs(sc)<=1,`ยอดรวม ${yLabel("cur")} ก่อนปรับปรุง = ${fmt(sc)}`)+chk(Math.abs(sa)<=1,`ยอดรวม ${yLabel("cur")} หลังปรับปรุง = ${fmt(sa)}`)+
     chk(Math.abs(sp)<=1,`ยอดรวม ${yLabel("py")} = ${fmt(sp)}`)+chk(!dups.length,dups.length?`รหัสซ้ำ: ${dups.join(", ")}`:"รหัสบัญชีไม่ซ้ำ")+chk(!un,un?`ยังไม่มีรายการในงบ ${un} บัญชี`:"ทุกบัญชีมีรายการในงบ");
-  $("#tbTable").innerHTML=`<div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>รายการในงบ</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ADJ ปีก่อน</th></tr></thead><tbody>${S.tb.accounts.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td>${esc(S.mapping[a.code]||"—")}</td><td class="n">${fmt(a.cur)}</td><td class="n">${fmt(aa[a.code]||0)}</td><td class="n">${fmt(a.cur+(aa[a.code]||0))}</td><td class="n">${fmt(a.py)}</td><td class="n">${fmt(ap[a.code]||0)}</td></tr>`).join("")}</tbody></table></div>`;
+  $("#tbTable").innerHTML=`<div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>รายการในงบ</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ADJ ปีก่อน</th></tr></thead><tbody>${S.tb.accounts.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td><select data-tbmap="${esc(a.code)}" style="max-width:260px"><option value="">—</option>${ALL_TARGETS.map(t=>`<option ${t===S.mapping[a.code]?"selected":""}>${esc(t)}</option>`).join("")}</select></td><td class="n">${fmt(a.cur)}</td><td class="n">${fmt(aa[a.code]||0)}</td><td class="n">${fmt(a.cur+(aa[a.code]||0))}</td><td class="n">${fmt(a.py)}</td><td class="n">${fmt(ap[a.code]||0)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ---------------- ADJ ---------------- */
@@ -471,7 +548,7 @@ function openLead(name){showTab("lead");renderLead(name);}
 function noteNumbers(){
   const C=compute();const list=[];
   const has=n=>Math.abs(C.lines.cur[n]||0)>0.004||Math.abs(C.lines.py[n]||0)>0.004;
-  for(const l of LINES){if(l.cat==="ส่วนของผู้ถือหุ้น"&&l.name===RE_LINE)continue;if(isPL(l.name)&&l.name!=="ค่าใช้จ่ายในการบริหาร")continue;if(has(l.name))list.push(l.name);}
+  for(const l of LINES){if(l.cat==="ส่วนของผู้ถือหุ้น"&&l.name===RE_LINE)continue;if(isPL(l.name)&&l.name!=="ค่าใช้จ่ายในการบริหาร")continue;if(has(l.name)&&!(S.noteHidden||{})[l.name])list.push(l.name);}
   const m={};list.forEach((n,i)=>m[n]=i+4);return{map:m,last:list.length+4};
 }
 function coName(){return esc(S.company.name)||hlPending("[รอข้อมูล: ชื่อบริษัท]");}
@@ -540,6 +617,14 @@ function txtBlock(key,def){const t=noteText(key,def);return`<div class="txt" con
 function renderNotes(){
   if(!S.tb.accounts.length){$("#notesBody").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';return;}
   const T=noteTemplates(),C=compute(),NN=noteNumbers();const yc=yLabel("cur"),yp=yLabel("py");const aa=adjByAcct("cur"),ap=adjByAcct("py"),al=adjByLine("cur"),alp=adjByLine("py");
+  // เปิด/ปิดหมายเหตุรายการในงบ: ข้อที่ปิดไม่แสดงในหมายเหตุ เลขข้อถัดไปเลื่อนขึ้น และเลขอ้างอิงในงบการเงินเปลี่ยนตาม
+  S.noteHidden=S.noteHidden||{};
+  const cand=LINES.filter(l=>!(l.name===RE_LINE)&&!(isPL(l.name)&&l.name!=="ค่าใช้จ่ายในการบริหาร")&&(Math.abs(C.lines.cur[l.name]||0)>0.004||Math.abs(C.lines.py[l.name]||0)>0.004)).map(l=>l.name);
+  const nHid=cand.filter(n=>S.noteHidden[n]).length;
+  $("#noteToggles").innerHTML=`<p class="small" style="margin:0 0 6px">ติ๊กออกเพื่อซ่อนหมายเหตุข้อนั้น (ข้อ 1–3 และข้อการอนุมัติแสดงเสมอ) · เลขข้อและเลขอ้างอิงในงบการเงินจะเรียงใหม่ให้เอง${nHid?` · <b>ซ่อนอยู่ ${nHid} ข้อ</b>`:""}</p>
+    <div style="columns:2 320px">${cand.map(n=>`<label style="display:block;font-size:13px"><input type="checkbox" data-nt="${esc(n)}" ${S.noteHidden[n]?"":"checked"}> ${NN.map[n]?NN.map[n]+". ":'<span class="warn">(ซ่อน)</span> '}${esc(n)}</label>`).join("")}</div>`;
+  $("#noteToggles").querySelectorAll("[data-nt]").forEach(c=>c.onchange=()=>{const n=c.dataset.nt;if(c.checked)delete S.noteHidden[n];else S.noteHidden[n]=true;$("#noteToggleBox").open=true;renderNotes();});
+  if(nHid)$("#noteToggleBox").open=true;
   let h="";
   h+=`<div class="note" id="note-1"><h3>1. ข้อมูลทั่วไป</h3>${txtBlock("general",T.general)}</div>`;
   h+=`<div class="note" id="note-2"><h3>2. เกณฑ์ในการจัดทำงบการเงิน</h3>${txtBlock("basis",T.basis)}</div>`;
@@ -643,7 +728,7 @@ function renderPlan(){
 /* ---------------- Sampling ---------------- */
 const SIDES={dr:"ด้านเดบิต (ยอดบวก)",cr:"ด้านเครดิต (ยอดลบ)",abs:"ทั้งสองด้าน (ค่าสัมบูรณ์)"};
 function glHeaderIdx(rows){return rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>/Dr\.?\s*\(Cr\.?\)/i.test(String(v))));}
-function loadGLFile(ab,name){const wb=XLSX.read(ab,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
+function loadGLFile(ab,name){const fe=sheetFileError(ab,name);if(fe){banner(esc(fe),"bad",0);return;}const wb=XLSX.read(ab,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
   const hi=glHeaderIdx(rows);if(hi<0){banner("ไม่พบหัวคอลัมน์ รหัสบัญชี และ Dr.(Cr.) ในไฟล์ GL","bad");return;}
   const h=rows[hi].map(v=>String(v).trim());const ix=k=>h.findIndex(x=>x===k);const iD=ix("วันที่"),iN=ix("เลขที่เอกสาร"),iC=ix("รหัสบัญชี"),iA=ix("ชื่อบัญชี"),iR=ix("รายละเอียด"),iV=h.findIndex(x=>/Dr\.?\s*\(Cr\.?\)/i.test(x));
   const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[iC]??"").trim();if(!code)continue;const d=r[iD];
@@ -773,7 +858,7 @@ showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
 window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render,
-  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,get gl(){return GL;}};
+  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,get gl(){return GL;}};
 </script>
 </body>
 </html>
