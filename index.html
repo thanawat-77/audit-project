@@ -29,7 +29,12 @@ nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-we
 .cside summary{cursor:pointer;font-weight:600}.cside input:not([type=checkbox]),.cside select,.cside textarea{width:100%;box-sizing:border-box}
 .clist{max-height:220px;overflow:auto;margin-top:6px}.ci{padding:5px 7px;border-radius:6px;cursor:pointer;font-size:13px}.ci:hover{background:#f1f4f7}.ci.on{background:#e3eefb}
 @media(max-width:1100px){.cwrap{grid-template-columns:1fr}.cpanel{position:static;max-height:none}}
-@page ltr{size:A4;margin:20mm 20mm 18mm 25mm}nav.tabs.sub{background:#f5f7f9}nav.tabs.sub button{padding:7px 12px;font-size:13px}
+@page ltr{size:A4;margin:20mm 20mm 18mm 25mm}.hintbar{display:flex;gap:12px;align-items:center;background:#eef5ff;border:1px solid #cfe0f7;border-radius:8px;padding:8px 12px;margin:10px 16px 0}
+.hintbar.off{background:none;border:0;padding:4px 12px;justify-content:flex-end}
+.hintbar .hstep{background:var(--accent);color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.guide h3{margin:18px 0 6px;font-size:15px;color:var(--accent)}.guide p,.guide li{line-height:1.7}
+.gflow{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.gflow span{background:#eef5ff;border:1px solid #cfe0f7;border-radius:14px;padding:3px 10px;font-size:13px}
+.gloss td:first-child{font-weight:600;white-space:nowrap;width:220px}nav.tabs.sub{background:#f5f7f9}nav.tabs.sub button{padding:7px 12px;font-size:13px}
 main{padding:16px;max-width:1280px;margin:0 auto}
 section.view{display:none}section.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
@@ -54,7 +59,7 @@ a.amt,a.nref{color:inherit;text-decoration:none;border-bottom:1px dotted var(--a
 .stmt,.npage{font-family:"Sarabun",serif;color:#000;background:#fff;width:210mm;max-width:100%;min-height:297mm;margin:0 auto 18px;padding:16mm 18mm 14mm;border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;flex-direction:column;font-size:13.5px;line-height:1.55}
 .stmt .hd,.npage .hd{text-align:center;font-weight:700;line-height:1.6;font-size:14.5px}
 .stmt .unit{text-align:right;font-weight:700;margin:14px 0 0;padding-bottom:3px;border-bottom:1px solid #000}
-.stmt table{width:100%;border-collapse:collapse;margin-top:4px}
+.stmt table{width:100%;border-collapse:collapse;margin-top:4px;table-layout:fixed}.stmt table td:first-child{overflow-wrap:anywhere}
 .stmt table td,.stmt table th{border:0;padding:1.5px 4px;background:none;font-weight:400;position:static}
 .stmt thead th{font-weight:700;text-align:center;padding-top:6px;vertical-align:bottom}
 .stmt thead th.u span{display:inline-block;min-width:88%;border-bottom:1px solid #000;padding-bottom:1px}
@@ -106,8 +111,8 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 .rpage .rsig.tight{margin-top:30pt;margin-bottom:0}
 .rpage.en .rp{text-justify:auto}
 .langlbl{flex-direction:row!important;align-items:center;gap:6px}
-.rpage.cover{padding-top:96mm;text-align:center}
-.rpage.cover .rp{font-weight:700;font-size:22pt;line-height:28pt;text-align:center;margin:0;padding-left:36pt}
+.rpage.cover{padding-top:96mm;padding-left:25mm;padding-right:25mm;text-align:center}
+.rpage.cover .rp{font-weight:700;font-size:22pt;line-height:28pt;text-align:center;text-justify:auto;margin:0;padding-left:0}
 .rpage.cover .gap{height:28pt}
 @page rpt{size:A4 portrait;margin:0}
 @media (max-width:700px){main{padding:10px}.stmt{padding:16px 12px}}
@@ -144,6 +149,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 </header>
 <nav class="tabs" id="tabs"></nav>
 <nav class="tabs sub" id="subtabs" style="display:none"></nav>
+<div id="stepHint"></div>
 <div id="banner"></div>
 <main>
 <!-- ข้อมูลกิจการ -->
@@ -212,22 +218,107 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 <section class="view" id="v-conf"><div id="confBody"></div></section>
 <section class="view" id="v-confprint"><div id="confPrintBody"></div></section>
 <!-- คู่มือ -->
-<section class="view" id="v-guide"><div class="card"><h2>คู่มือการใช้งาน</h2>
-  <ol style="line-height:1.9;padding-left:20px">
-   <li><b>ข้อมูลงาน</b> กรอกชื่อบริษัท วันสิ้นรอบบัญชี ที่อยู่ ประเภทธุรกิจ (และภาษาอังกฤษ ถ้าจะทำงบภาษาอังกฤษ)</li>
-   <li><b>Trial Balance</b> หัวข้อย่อย "นำเข้า &amp; จับคู่" เลือกไฟล์ TB (.xlsx/.csv) โปรแกรมจัดกลุ่มบัญชีให้อัตโนมัติ ตรวจแล้วกดรับ จากนั้นดู "ตาราง TB" เพื่อเช็กยอดดุล เปลี่ยนรายการในงบ เพิ่ม/แก้บัญชี และกระทบยอดกับ GL</li>
-   <li><b>Adjust Items</b> บันทึกรายการปรับปรุง (AJE) และจัดประเภทใหม่ (RJE) ยอดในงบเปลี่ยนตามทันที</li>
-   <li><b>Materiality</b> เลือก Benchmark กรอก % และเหตุผล แล้วกดบันทึก</li>
-   <li><b>Scoping</b> ดูรายการที่เกิน PM และกำหนด Significant เพิ่มเองพร้อมเหตุผล</li>
-   <li><b>Leadsheet</b> ดูยอดรายบัญชีของแต่ละรายการในงบ (คลิกตัวเลขในงบการเงินเพื่อมาหน้านี้ได้)</li>
-   <li><b>ROMM</b> ประเมินความเสี่ยงสืบเนื่องและการควบคุมรายรายการ Significant โปรแกรมแนะนำวิธีตรวจ</li>
-   <li><b>Sampling</b> นำเข้า GL แล้วสุ่มตัวอย่างตามวิธีที่เลือก</li>
-   <li><b>Tax Cal</b> คำนวณภาษีเงินได้นิติบุคคลจากกำไรก่อนภาษี บวกกลับรายจ่ายต้องห้าม หักรายได้ยกเว้นและขาดทุนสะสม เลือกอัตรา SME หรือ 20% หักภาษีจ่ายล่วงหน้าและภาษีถูกหัก ณ ที่จ่าย เทียบกับ TB และเพิ่ม AJE ได้</li>
-   <li><b>Confirm</b> หนังสือตอบรับงาน หนังสือรับรองผู้บริหาร หนังสือยืนยันยอด (ธนาคาร ลูกหนี้/เจ้าหนี้ กรรมการ ผู้ถือหุ้นไทย) กรอกข้อมูลในแถบด้านขวา ส่งออก Word หรือ PDF และติดตามผลใน "ทะเบียนคุม" (ส่งออก Excel)</li>
-   <li><b>Summary</b> สรุปการวางแผน พิมพ์เป็น PDF ได้</li>
-   <li><b>Financial Statement</b> งบการเงิน (พิมพ์ / Excel), หมายเหตุ และรายงานผู้สอบบัญชี เลือกภาษาไทย/อังกฤษได้</li>
+<section class="view" id="v-guide"><div class="card guide">
+  <h2>คู่มือการใช้งาน Audit Project</h2>
+  <p>โปรแกรมนี้ช่วยทำงานสอบบัญชีกิจการที่ไม่มีส่วนได้เสียสาธารณะ (NPAEs) ตั้งแต่นำเข้างบทดลองจนออกงบการเงิน หมายเหตุ และรายงานผู้สอบบัญชี ทำงานในเบราว์เซอร์ทั้งหมด ข้อมูลลูกค้าไม่ถูกส่งออกไปที่ใด</p>
+  <div class="gflow">
+   <span>1 ข้อมูลงาน</span><span>2 Trial Balance</span><span>3 Adjust Items</span><span>4 Materiality</span><span>5 Scoping</span><span>6 Leadsheet</span><span>7 ROMM</span><span>8 Sampling</span><span>9 Tax Cal</span><span>10 Confirm</span><span>11 Summary</span><span>12 Financial Statement</span>
+  </div>
+  <p class="small">ทุกหน้ามีแถบ "ขั้นที่ …" ด้านบนบอกว่าต้องทำอะไรและปุ่มไปขั้นถัดไป (กด "ซ่อน" ได้ถ้าไม่ต้องการ)</p>
+
+  <h3>เริ่มงานและบันทึกงาน</h3>
+  <ul>
+   <li><b>เริ่มงานใหม่</b> ล้างข้อมูลที่เปิดอยู่ทั้งหมด ควรบันทึกงานก่อน</li>
+   <li><b>บันทึกงาน (.json)</b> เก็บทุกอย่างในไฟล์เดียว (TB, Mapping, รายการปรับปรุง, การวางแผน, GL, หนังสือยืนยันยอด, ข้อความที่แก้) เปิดต่อได้ด้วย <b>เปิดงาน (.json)</b></li>
+   <li><b>ดาวน์โหลดใช้ออฟไลน์</b> ได้ไฟล์โปรแกรมไฟล์เดียว เปิดในเครื่องได้โดยไม่ต้องต่ออินเทอร์เน็ต</li>
+  </ul>
+
+  <h3>ขั้นที่ 1 · ข้อมูลงาน</h3>
+  <p><b>ทำอะไร:</b> กรอกชื่อบริษัท วันสิ้นรอบบัญชี ที่อยู่ ประเภทธุรกิจ (และภาษาอังกฤษถ้าจะออกงบภาษาอังกฤษ)<br><b>ใช้ที่ไหน:</b> หัวงบการเงิน หมายเหตุข้อ 1 รายงานผู้สอบ และหนังสือยืนยันยอด ช่องที่ว่างจะขึ้นเป็น <mark>[รอข้อมูล]</mark></p>
+
+  <h3>ขั้นที่ 2 · Trial Balance</h3>
+  <p><b>ความหมาย:</b> งบทดลอง (TB) คือยอดคงเหลือทุกบัญชี ณ วันสิ้นงวด เป็นข้อมูลตั้งต้นของงบการเงิน</p>
+  <ol>
+   <li><b>นำเข้า &amp; จับคู่:</b> เลือกไฟล์ TB (.xlsx/.csv) เลือกคอลัมน์รหัส ชื่อบัญชี ยอดปีนี้ ปีก่อน โปรแกรม <b>จัดกลุ่มบัญชี (Grouping)</b> ให้ตามชื่อบัญชี ตรวจแล้วกดรับ (หรือนำเข้าไฟล์ Mapping ของตัวเอง)</li>
+   <li><b>ตาราง TB:</b> ป้ายบอกว่า TB ดุลไหม จับคู่ครบไหม · เปลี่ยน "รายการในงบ" ของแต่ละบัญชีได้จากดรอปดาวน์ · คอลัมน์ปรับปรุง Dr/Cr มาจาก Adjust Items · ค้นหา/กรอง · เพิ่มหรือแก้บัญชี · ดาวน์โหลด TB เป็น Excel</li>
+   <li><b>กระทบยอด GL กับ TB:</b> นำเข้า GL แล้วโปรแกรมเทียบผลรวม GL (รวมยอดยกมา) กับยอด TB รายบัญชี บัญชีที่ไม่ตรงจะขึ้นสีแดง</li>
   </ol>
-  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด </p></div></section>
+  <p class="small">TB ต้องเป็นยอดก่อนปิดบัญชี (บัญชีรายได้ค่าใช้จ่ายยังมียอด) ยอดเดบิตเป็นบวก เครดิตเป็นลบ หรือแยกคอลัมน์เดบิต/เครดิตก็ได้</p>
+
+  <h3>ขั้นที่ 3 · Adjust Items</h3>
+  <p><b>AJE (Adjusting Journal Entry)</b> รายการปรับปรุงที่แก้ตัวเลข เช่น ตั้งค้างจ่าย ปรับค่าเสื่อม · <b>RJE (Reclassification Journal Entry)</b> รายการจัดประเภทใหม่ ย้ายยอดระหว่างรายการในงบโดยไม่กระทบกำไร<br>
+   ทุกรายการต้องเดบิตเท่าเครดิต ยอดในทุกหน้าคำนวณใหม่ทันที ร่าง RJE ที่มาจากไฟล์ Mapping ต้องกด "รับ" ก่อนจึงรวมในยอด</p>
+
+  <h3>ขั้นที่ 4 · Materiality (ความมีสาระสำคัญ)</h3>
+  <ul>
+   <li><b>Benchmark:</b> ฐานที่ใช้คำนวณ เช่น รายได้ กำไรก่อนภาษี สินทรัพย์รวม ส่วนของผู้ถือหุ้น ต้องกรอกเหตุผลที่เลือก</li>
+   <li><b>OM (Overall Materiality):</b> ระดับที่ถ้าข้อผิดพลาดรวมเกินนี้ งบการเงินจะผิดพลาดอย่างมีสาระสำคัญ = Benchmark × %</li>
+   <li><b>PM (Performance Materiality):</b> ระดับที่ใช้ทำงานจริง ต่ำกว่า OM เพื่อเผื่อข้อผิดพลาดที่ตรวจไม่พบ (ปกติ 50–75% ของ OM)</li>
+   <li><b>CTT (Clearly Trivial Threshold):</b> ยอดเล็กน้อยที่ไม่ต้องสะสมเป็นข้อผิดพลาด (ปกติ 3–5% ของ OM)</li>
+  </ul>
+  <p>กด <b>บันทึก Materiality</b> ทุกครั้งที่แก้ ถ้ายอด TB หรือรายการปรับปรุงเปลี่ยนภายหลัง โปรแกรมจะเตือนให้บันทึกใหม่</p>
+
+  <h3>ขั้นที่ 5 · Scoping</h3>
+  <p><b>ความหมาย:</b> เลือกว่าหมวดใดต้องตรวจ · <b>Quantitative</b> = Yes เมื่อยอด Per Audit เกิน PM · <b>Qualitative</b> = ติ๊กเองเมื่อมีเหตุผลเชิงคุณภาพ เช่น มีความเสี่ยงทุจริต รายการกับกิจการที่เกี่ยวข้องกัน (โปรแกรมจะถามเหตุผล) · <b>ผล</b> = ต้องตรวจ เมื่อเข้าเงื่อนไขใดเงื่อนไขหนึ่ง<br>
+   คอลัมน์ ปีนี้ → Adj Dr/Cr → Per Audit → ปีก่อน → เปลี่ยนแปลง ใช้ Recheck ว่ายอดในงบมาจาก TB และรายการปรับปรุงถูกต้อง และใช้วิเคราะห์ความเปลี่ยนแปลงที่ผิดปกติ ดาวน์โหลด Excel ได้</p>
+
+  <h3>ขั้นที่ 6 · Leadsheet</h3>
+  <p>ยอดรายบัญชีของแต่ละรายการในงบ ก่อนปรับปรุง ปรับปรุง หลังปรับปรุง และปีก่อน ใช้เป็นกระดาษทำการหลักของแต่ละหมวด (คลิกตัวเลขในงบการเงินเพื่อมาหน้านี้ได้)</p>
+
+  <h3>ขั้นที่ 7 · ROMM (Risk of Material Misstatement)</h3>
+  <p>ประเมินความเสี่ยงที่งบจะแสดงข้อมูลผิดพลาดอย่างมีสาระสำคัญ ของแต่ละ <b>Assertion</b> (มีอยู่จริง ครบถ้วน ถูกต้อง ตัดยอด) ในหมวดที่ต้องตรวจ<br>
+   <b>ความเสี่ยงสืบเนื่อง (IR)</b> ความเสี่ยงของรายการนั้นเองก่อนพิจารณาการควบคุม · <b>ความเสี่ยงการควบคุม (CR)</b> โอกาสที่ระบบควบคุมภายในป้องกันหรือตรวจพบไม่ได้ · <b>ROMM</b> = รวมสองอย่าง โปรแกรมแนะนำวิธีตรวจ (MUS 95% / 90% / Analytical) · รายได้ถือว่ามีความเสี่ยงการรับรู้รายได้ ถ้าลดจาก "สูง" ต้องกรอกเหตุผล</p>
+
+  <h3>ขั้นที่ 8 · Sampling</h3>
+  <p>นำเข้า GL → เลือกหมวด → โปรแกรมกระทบยอด GL กับ TB ก่อนสุ่ม → สุ่มตามวิธี<br>
+   <b>MUS (Monetary Unit Sampling)</b> สุ่มตามมูลค่า รายการยอดสูงมีโอกาสถูกเลือกมากกว่า n = ประชากร × CF ÷ TM · <b>Key items</b> รายการที่เกินเกณฑ์ตรวจทุกรายการ · <b>seed</b> ตัวเลขตั้งต้น ใช้ซ้ำแล้วได้ตัวอย่างชุดเดิม<br>
+   กรอกยอดที่ตรวจได้ของแต่ละรายการ โปรแกรมคำนวณข้อผิดพลาดที่คาดการณ์และเทียบกับ TM</p>
+
+  <h3>ขั้นที่ 9 · Tax Cal</h3>
+  <p>คำนวณภาษีเงินได้นิติบุคคลจากกำไรก่อนภาษี + รายจ่ายต้องห้าม (มาตรา 65 ตรี) − รายได้ยกเว้น − ขาดทุนสะสมยกมา (ไม่เกิน 5 ปี)<br>
+   <b>อัตรา SME</b> (ทุนชำระแล้วไม่เกิน 5 ล้าน และรายได้ไม่เกิน 30 ล้าน): 300,000 บาทแรกยกเว้น, ถึง 3 ล้าน 15%, ส่วนเกิน 20% · ไม่เข้าเงื่อนไข 20%<br>
+   หักภาษีจ่ายล่วงหน้า (ภ.ง.ด.51) และภาษีถูกหัก ณ ที่จ่าย ได้ยอดชำระเพิ่ม/ขอคืน เทียบกับภาษีใน TB ถ้าไม่ตรงกด "เพิ่มเป็น AJE"</p>
+
+  <h3>ขั้นที่ 10 · Confirm</h3>
+  <ul>
+   <li><b>ตอบรับงาน:</b> หนังสือตกลงเงื่อนไขงานสอบบัญชีและค่าสอบบัญชี ทำก่อนเริ่มงาน</li>
+   <li><b>รับรองผู้บริหาร:</b> หนังสือที่ผู้บริหารรับรองความรับผิดชอบและข้อมูลที่ให้ ลงวันที่เดียวกับรายงานผู้สอบ</li>
+   <li><b>ยืนยันยอดธนาคาร / ลูกหนี้ / เจ้าหนี้ / กรรมการ:</b> ขอให้บุคคลภายนอกยืนยันยอดโดยตอบกลับตรงถึงผู้สอบ เป็นหลักฐานที่น่าเชื่อถือ</li>
+   <li><b>ยืนยันผู้ถือหุ้นไทย:</b> ยืนยันจำนวนหุ้นและสัญชาติไทย ไม่ถือหุ้นแทนคนต่างด้าว</li>
+   <li><b>ทะเบียนคุม:</b> ติดตามวันที่ส่ง วันที่ตอบ ยอดที่ยืนยัน ผลต่าง และวิธีตรวจทดแทนเมื่อไม่ได้รับคำตอบ</li>
+  </ul>
+  <p>กรอกข้อมูลในแถบด้านขวา ดูตัวอย่างหนังสือด้านซ้าย ส่งออก Word (แก้ต่อได้) หรือ PDF</p>
+
+  <h3>ขั้นที่ 11 · Summary</h3>
+  <p>ภาพรวมสถานะทุกขั้นตอน (เรียบร้อย / ควรตรวจ / มีปัญหา / ยังไม่ทำ) ตัวเลขสำคัญเทียบปีก่อน รายการปรับปรุงและผลต่อกำไร และสรุปการวางแผน ใช้ตรวจก่อนออกงบ พิมพ์เป็น PDF ได้</p>
+
+  <h3>ขั้นที่ 12 · Financial Statement</h3>
+  <ul>
+   <li><b>งบการเงิน:</b> งบฐานะการเงิน งบกำไรขาดทุน งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น ตามรายการย่อ DBD พิมพ์ PDF หรือดาวน์โหลด Excel (ยอดเป็นสูตรจาก TB)</li>
+   <li><b>หมายเหตุ:</b> ข้อความมาตรฐานและตารางรายบัญชี คลิกแก้ข้อความได้ เปิด/ปิดหมายเหตุแต่ละข้อได้ ตรวจว่ายอดหมายเหตุเท่ากับงบ</li>
+   <li><b>รายงานผู้สอบ:</b> เลือกความเห็น 4 แบบ (ไม่มีเงื่อนไข / มีเงื่อนไข / ไม่ถูกต้อง / ไม่แสดงความเห็น) กรอกชื่อผู้สอบ เลขทะเบียน วันที่ โลโก้</li>
+   <li><b>ภาษา:</b> เลือกไทย/English ที่ช่อง "ภาษา / Language" งบ หมายเหตุ Excel และรายงานเปลี่ยนพร้อมกัน</li>
+  </ul>
+  <p class="small">ตอนพิมพ์ PDF ให้ตั้งขอบกระดาษ "ค่าเริ่มต้น" และปิด "ส่วนหัวและส่วนท้าย"</p>
+
+  <h3>คำศัพท์</h3>
+  <table class="gloss"><tbody>
+   <tr><td>Per Audit</td><td>ยอดหลังปรับปรุงตามที่ผู้สอบตรวจ (ยอดที่จะแสดงในงบ)</td></tr>
+   <tr><td>Significant / ต้องตรวจ</td><td>หมวดที่ยอดเกิน PM หรือมีเหตุผลเชิงคุณภาพ ต้องวางแผนตรวจเนื้อหา</td></tr>
+   <tr><td>Assertion</td><td>สิ่งที่ผู้บริหารยืนยันโดยนัยในงบ เช่น สินทรัพย์มีอยู่จริง รายการบันทึกครบถ้วน</td></tr>
+   <tr><td>TM (Tolerable Misstatement)</td><td>ข้อผิดพลาดที่ยอมรับได้ในแต่ละหมวด ปกติใช้ PM</td></tr>
+   <tr><td>[รอข้อมูล]</td><td>จุดที่ยังต้องกรอก ขึ้นเป็นแถบสีเหลือง</td></tr>
+  </tbody></table>
+
+  <h3>คำถามที่พบบ่อย</h3>
+  <ul>
+   <li><b>ยอดในงบไม่เปลี่ยนหลังแก้ TB?</b> ตรวจว่าบัญชีนั้นจับคู่รายการในงบแล้ว (ตาราง TB) และร่าง RJE ถูกรับแล้ว</li>
+   <li><b>งบดุลไม่ลงตัว?</b> ดูป้ายใน Trial Balance ว่า TB ดุลไหม และมีบัญชีที่ยังไม่จับคู่หรือไม่</li>
+   <li><b>Materiality ขึ้นว่าต้องบันทึกใหม่?</b> ยอด TB หรือรายการปรับปรุงเปลี่ยนหลังบันทึก ตรวจแล้วกดบันทึกอีกครั้ง</li>
+   <li><b>ปิดเบราว์เซอร์แล้วข้อมูลหาย?</b> โปรแกรมไม่บันทึกอัตโนมัติ ต้องกด "บันทึกงาน (.json)" ทุกครั้ง</li>
+  </ul>
+</div></section>
+<section class="view" id="v-sum"><div id="sumBody"></div></section>
 <!-- Sampling -->
 <section class="view" id="v-samp"><div id="sampBody"></div></section>
 </main>
@@ -392,7 +483,7 @@ function download(name,text,type){const b=new Blob([text],{type});const a=docume
 // แถบหัวข้อหลัก: Trial Balance และ Financial Statement มีหัวข้อย่อย; Materiality/Scoping/ROMM/Summary ใช้หน้าวางแผนเดียวกันแต่แสดงเฉพาะส่วนของตน
 const TABS=[["company","ข้อมูลงาน"],["tb","Trial Balance"],["adj","Adjust Items"],["mat","Materiality"],["scope","Scoping"],["lead","Leadsheet"],["romm","ROMM"],["samp","Sampling"],["tax","Tax Cal"],["conf","Confirm"],["sum","Summary"],["fs","Financial Statement"],["guide","คู่มือ"]];
 const SUBTABS={tb:[["import","นำเข้า & จับคู่"],["tb","ตาราง TB"]],conf:[["c_eng","ตอบรับงาน"],["c_rep","รับรองผู้บริหาร"],["c_bank","ยืนยันยอดธนาคาร"],["c_party","ยืนยันยอดลูกหนี้/เจ้าหนี้"],["c_dir","ยืนยันยอดกรรมการ"],["c_sh","ยืนยันผู้ถือหุ้นไทย"],["c_reg","ทะเบียนคุม"]],fs:[["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"]]};
-const PLAN_PARTS=["mat","scope","romm","sum"];
+const PLAN_PARTS=["mat","scope","romm"];
 const tabGroup=t=>Object.keys(SUBTABS).find(g=>SUBTABS[g].some(x=>x[0]===t))||t;
 const tabView=t=>PLAN_PARTS.includes(t)?"plan":t.startsWith("c_")?"conf":t;
 let curTab="company";
@@ -1098,11 +1189,10 @@ function scopeCard(M,P){const rows=scopeRows(),need=rows.filter(r=>r.sig).length
   return`<div class="card" data-part="scope"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Scoping</h2>
    <span>Materiality (OM) <b>${M.om!=null?fmt(M.om):"-"}</b> · PM <b>${M.pm!=null?fmt(M.pm):"-"}</b> · <span class="badge" style="background:#e3f4ea;color:var(--ok)">ต้องตรวจ ${need} หมวด</span> <button type="button" class="sec" id="scX">ดาวน์โหลด Excel</button></span></div>
    ${M.pm==null?'<div class="msg warn">ยังไม่ได้กำหนด Materiality ไปที่หัวข้อ Materiality ก่อน · Quantitative จะยังไม่คำนวณ</div>':""}
-   <p class="small">Quantitative = ยอด Per Audit (ค่าสัมบูรณ์) เกิน PM · Qualitative = ติ๊กเองพร้อมเหตุผล (กรอกเหตุผลก่อนติ๊ก) · ผล "ต้องตรวจ" เมื่อเข้าเงื่อนไขใดเงื่อนไขหนึ่ง · ใช้ตรวจทาน (Recheck) ยอดตามงบกับ TB และรายการปรับปรุง</p>
-   <div class="scroll" style="max-height:620px"><table><thead><tr><th>Group</th><th>ชื่อหมวด</th><th class="n">${esc(yc)}</th><th class="n">Adj Dr</th><th class="n">Adj Cr</th><th class="n">Per Audit</th><th class="n">${esc(yp)}</th><th class="n">เปลี่ยนแปลง</th><th class="n">%</th><th>Quantitative</th><th>Qualitative</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>
+   <p class="small">Quantitative = ยอด Per Audit (ค่าสัมบูรณ์) เกิน PM · Qualitative = ติ๊กเอง โปรแกรมจะถามเหตุผลทุกครั้ง (ดู/แก้เหตุผลได้ที่ลิงก์ "เหตุผล" หรือชี้เมาส์ที่ช่อง) · ผล "ต้องตรวจ" เมื่อเข้าเงื่อนไขใดเงื่อนไขหนึ่ง · ใช้ตรวจทาน (Recheck) ยอดตามงบกับ TB และรายการปรับปรุง</p>
+   <div class="scroll" style="max-height:620px"><table><thead><tr><th>Group</th><th>ชื่อหมวด</th><th class="n">${esc(yc)}</th><th class="n">Adj Dr</th><th class="n">Adj Cr</th><th class="n">Per Audit</th><th class="n">${esc(yp)}</th><th class="n">เปลี่ยนแปลง</th><th class="n">%</th><th>Quantitative</th><th>Qualitative</th><th>ผล</th></tr></thead><tbody>
    ${rows.map(r=>`<tr${r.sig?' style="background:#f3faf5"':""}><td>${r.group}</td><td>${esc(r.n)}</td><td class="n">${fmt(r.bef)}</td><td class="n">${r.dr?fmt(r.dr):"-"}</td><td class="n">${r.cr?fmt(r.cr):"-"}</td><td class="n"><b>${fmt(r.per)}</b></td><td class="n">${fmt(r.py)}</td><td class="n">${fmt(r.chg)}</td><td class="n">${r.pct==null?"-":(r.pct*100).toFixed(2)+"%"}</td>
-    <td>${M.pm==null?"-":r.quant?'<span class="badge" style="background:#e3f4ea;color:var(--ok)">Yes</span>':'<span class="badge">No</span>'}</td><td><label style="flex-direction:row;align-items:center;gap:4px;color:inherit"><input type="checkbox" data-sig="${esc(r.n)}" ${r.qual?"checked":""}> ${r.qual?"Yes":"No"}</label></td>
-    <td><input data-sigr="${esc(r.n)}" value="${esc(r.reason)}" style="width:100%;min-width:160px"></td><td>${r.sig?'<b class="ok">ต้องตรวจ</b>':'<span class="small">ไม่ต้องตรวจ</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;}
+    <td>${M.pm==null?"-":r.quant?'<span class="badge" style="background:#e3f4ea;color:var(--ok)">Yes</span>':'<span class="badge">No</span>'}</td><td><label style="flex-direction:row;align-items:center;gap:4px;color:inherit" title="${esc(r.reason?"เหตุผล: "+r.reason:"ติ๊กเพื่อกำหนดเป็นรายการที่ต้องตรวจด้วยเหตุผลเชิงคุณภาพ")}"><input type="checkbox" data-sig="${esc(r.n)}" ${r.qual?"checked":""}> ${r.qual?"Yes":"No"}</label>${r.qual?` <a href="#" class="small" data-sigedit="${esc(r.n)}" title="${esc(r.reason)}">เหตุผล</a>`:""}</td><td>${r.sig?'<b class="ok">ต้องตรวจ</b>':'<span class="small">ไม่ต้องตรวจ</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;}
 function scopeXlsx(){const rows=scopeRows(),M=materiality(),yc=yLabel("cur"),yp=yLabel("py");
   const aoa=[[S.company.name||""],["Scoping (ทบทวนรายหมวด)"],[`Materiality (OM) ${M.om!=null?fmt(M.om):"-"} · PM ${M.pm!=null?fmt(M.pm):"-"}`],["Group","ชื่อหมวด",yc,"Adj Dr","Adj Cr","Per Audit",yp,"เปลี่ยนแปลง","%","Quantitative","Qualitative","เหตุผลเชิงคุณภาพ","ผล"]];
   rows.forEach(r=>{const i=aoa.length+1;aoa.push([r.group,r.n,r.bef,r.dr,r.cr,{f:`C${i}+D${i}-E${i}`,v:r.per},r.py,{f:`F${i}-G${i}`,v:r.chg},r.pct==null?"":{f:`IF(G${i}=0,"",H${i}/ABS(G${i}))`,v:r.pct},M.pm==null?"":(r.quant?"Yes":"No"),r.qual?"Yes":"No",r.reason,r.sig?"ต้องตรวจ":"ไม่ต้องตรวจ"]);});
@@ -1139,7 +1229,8 @@ function renderPlan(){
   $("#pPm").onchange=()=>{P.pmPct=num($("#pPm").value);renderPlan();};$("#pCtt").onchange=()=>{P.cttPct=num($("#pCtt").value);renderPlan();};
   $("#pReason").oninput=()=>{P.reason=$("#pReason").value;};
   $("#pSave").onclick=()=>{if(!P.benchmark||P.pct===""){$("#pSaveMsg").innerHTML='<span class="bad">เลือก Benchmark และกรอก % ก่อน</span>';return;}if(!P.reason.trim()){$("#pSaveMsg").innerHTML='<span class="bad">ต้องกรอกเหตุผลที่เลือก Benchmark</span>';return;}P.saved=Object.assign(planSnap(),{at:new Date().toISOString(),om:M.om,pm:M.pm,ctt:M.ctt});renderPlan();};
-  document.querySelectorAll("[data-sig]").forEach(c=>c.onchange=()=>{const n=c.dataset.sig;if(c.checked&&!(P.sigReason[n]||"").trim()){c.checked=false;banner("กรอกเหตุผลเชิงคุณภาพก่อนกำหนด Significant เอง","warn");return;}P.manualSig[n]=c.checked;renderPlan();});
+  document.querySelectorAll("[data-sig]").forEach(c=>c.onchange=()=>{const n=c.dataset.sig;if(c.checked){const r=prompt(`เหตุผลเชิงคุณภาพที่ต้องตรวจ "${n}"`,P.sigReason[n]||"");if(r==null||!r.trim()){c.checked=false;banner("ต้องกรอกเหตุผลจึงจะกำหนดเป็น Qualitative ได้","warn");return;}P.sigReason[n]=r.trim();}P.manualSig[n]=c.checked;renderPlan();});
+  document.querySelectorAll("[data-sigedit]").forEach(a=>a.onclick=e=>{e.preventDefault();const n=a.dataset.sigedit;const r=prompt(`แก้เหตุผลเชิงคุณภาพ "${n}"`,P.sigReason[n]||"");if(r==null)return;if(!r.trim()){banner("เหตุผลว่างไม่ได้ ถ้าไม่ต้องการให้เอาติ๊กออก","warn");return;}P.sigReason[n]=r.trim();renderPlan();});
   document.querySelectorAll("[data-sigr]").forEach(i=>i.oninput=()=>{P.sigReason[i.dataset.sigr]=i.value;});
   document.querySelectorAll("[data-irr]").forEach(i=>i.oninput=()=>{P.irReason[i.dataset.irr]=i.value;});
   document.querySelectorAll("select[data-r]").forEach(s=>s.onchange=()=>{const n=s.dataset.r,a=s.dataset.a,f=s.dataset.f;P.romm[n]=P.romm[n]||{};P.romm[n][a]=P.romm[n][a]||{};
@@ -1718,6 +1809,69 @@ function taxXlsx(){const T=taxState(),R=taxCalc(),aoa=[[S.company.name||""],[`�
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tax");
   download(`ภาษีเงินได้-${(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-")}-${yLabel("cur")}.xlsx`,XLSX.write(wb,{type:"array",bookType:"xlsx"}),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}
 
+/* ---------------- Summary: ภาพรวมความคืบหน้าทั้งงาน ตัวเลขสำคัญ รายการปรับปรุง และสรุปการวางแผน ---------------- */
+function sumChecks(){const out=[],has=S.tb.accounts.length>0;const add=(tab,step,title,state,detail)=>out.push({tab,step,title,state,detail});
+  const co=S.company;add("company",1,"ข้อมูลงาน",co.name&&co.yearEnd?"ok":"todo",co.name&&co.yearEnd?`${esc(co.name)} · สิ้นรอบ ${esc(thDate(co.yearEnd))}`:"กรอกชื่อบริษัทและวันสิ้นรอบบัญชี");
+  if(!has){add("tb",2,"Trial Balance","todo","ยังไม่ได้นำเข้า TB");return out;}
+  const C=compute(),st=C.st,aa=adjByAcct("cur");const sc=r2(S.tb.accounts.reduce((t,a)=>t+a.cur,0)),sp=r2(S.tb.accounts.reduce((t,a)=>t+a.py,0));const un=S.tb.accounts.filter(a=>!S.mapping[a.code]).length;
+  const tbIss=[];if(Math.abs(sc)>1)tbIss.push(`${yLabel("cur")} ไม่ดุล ${fmt(sc)}`);if(Math.abs(sp)>1)tbIss.push(`${yLabel("py")} ไม่ดุล ${fmt(sp)}`);if(un)tbIss.push(`ยังไม่จับคู่ ${un} บัญชี`);
+  add("tb",2,"Trial Balance",tbIss.length?"bad":"ok",tbIss.length?tbIss.join(" · "):`${S.tb.accounts.length} บัญชี ดุลทั้งสองปี จับคู่ครบ`);
+  const R=glRecon();add("tb",2,"กระทบยอด GL กับ TB",!R?"skip":(R.bad.length||R.notInTbBad.length)?"bad":"ok",!R?"ยังไม่ได้นำเข้า GL (ไม่บังคับ แต่ต้องใช้ใน Sampling)":R.bad.length||R.notInTbBad.length?`GL ไม่ตรง TB ${R.bad.length} บัญชี${R.notInTbBad.length?` · รหัสใน GL ไม่มีใน TB ${R.notInTbBad.length}`:""}`:`ตรงกัน ${R.withGl.length} บัญชี`);
+  const nA=S.adj.filter(e=>e.type==="AJE").length,nR=S.adj.filter(e=>e.type==="RJE").length,unb=S.adj.filter(e=>Math.abs(e.lines.reduce((t,l)=>t+num(l.dr)-num(l.cr),0))>=0.005).length;
+  add("adj",3,"Adjust Items",S.rjeDrafts.length||unb?"warn":"ok",`AJE ${nA} รายการ · RJE ${nR} รายการ${S.rjeDrafts.length?` · ร่าง RJE ยังไม่รับ ${S.rjeDrafts.length}`:""}${unb?` · ไม่ดุล ${unb}`:""}`);
+  const ps=planStatus(),M=materiality();add("mat",4,"Materiality",ps==="saved"?"ok":ps==="changed"?"warn":"todo",ps==="saved"?`OM ${fmt(M.om)} · PM ${fmt(M.pm)} · CTT ${fmt(M.ctt)}`:ps==="changed"?"ค่าหรือยอดเปลี่ยนหลังบันทึก ต้องบันทึกใหม่":"ยังไม่ได้บันทึก Materiality");
+  const sigs=M.pm!=null?planSigs(M):[];add("scope",5,"Scoping",M.pm==null?"todo":"ok",M.pm==null?"ต้องกำหนด Materiality ก่อน":`ต้องตรวจ ${sigs.length} หมวด`);
+  let miss=0;for(const n of sigs){const Rm=rommOf(n);for(const a of ASSERTIONS)if(!Rm[a].romm)miss++;}
+  add("romm",7,"ROMM",!sigs.length?"todo":miss?"warn":"ok",!sigs.length?"ยังไม่มีรายการที่ต้องตรวจ":miss?`ยังประเมินไม่ครบ ${miss} Assertion`:`ประเมินครบ ${sigs.length} หมวด`);
+  const sm=sigs.map(n=>({n,s:S.sampling[n],ev:S.sampling[n]&&S.sampling[n].sample&&S.sampling[n].sample.length?evaluate(n):null}));const drawn=sm.filter(x=>x.ev).length,done=sm.filter(x=>x.ev&&x.ev.done!==false).length;
+  add("samp",8,"Sampling",!sigs.length?"todo":done===sigs.length?"ok":drawn?"warn":"todo",!sigs.length?"ยังไม่มีรายการที่ต้องตรวจ":`สุ่มแล้ว ${drawn}/${sigs.length} หมวด · ตรวจครบ ${done} หมวด`);
+  const T=taxCalc();const tdiff=Math.abs(T.diff)>=0.005;add("tax",9,"Tax Cal",tdiff?"warn":"ok",`ภาษีที่คำนวณได้ ${fmt(T.tax)} · ใน TB ${fmt(T.tbTax)}${tdiff?` · ผลต่าง ${fmt(T.diff)}`:" · ตรงกัน"}`);
+  const rows=confRegRows(),sent=rows.filter(x=>x.it.sent).length,rep=rows.filter(x=>x.it.replied).length,cdf=rows.filter(x=>confStatus(x)[0]==="ตอบแล้ว มีผลต่าง").length;
+  add("c_reg",10,"Confirm",!rows.length?"todo":cdf||rep<rows.length?"warn":"ok",!rows.length?"ยังไม่มีหนังสือยืนยันยอด":`ทั้งหมด ${rows.length} · ส่งแล้ว ${sent} · ตอบแล้ว ${rep} · มีผลต่าง ${cdf}`);
+  const fsOk=Math.abs(st.cur.diff)<0.01&&Math.abs(st.py.diff)<0.01,reOk=Math.abs(st.py.reEnd-st.cur.reOpen)<0.01;
+  add("fs",12,"งบการเงิน",fsOk&&reOk?"ok":"bad",`${fsOk?"งบดุลลงตัว":"สินทรัพย์ไม่เท่าหนี้สินและส่วนของผู้ถือหุ้น"} · ${reOk?"กำไรสะสมยกมาตรงกับปีก่อน":"กำไรสะสมยกมาไม่ตรงกับงบปีก่อน"}`);
+  const pend=sumPending();add("notes",12,"หมายเหตุประกอบงบ",pend.notes?"warn":"ok",pend.notes?`ยังมี [รอข้อมูล] ${pend.notes} จุด`:"กรอกครบทุกจุด");
+  const Rp=S.report;add("report",12,"รายงานผู้สอบบัญชี",pend.report?"warn":"ok",`${(OPINIONS.find(o=>o[0]===rptOpinion())||[])[1]||""}${pend.report?` · ยังมี [รอข้อมูล] ${pend.report} จุด`:" · กรอกครบ"}`);
+  return out;}
+// นับ [รอข้อมูล] ในหมายเหตุและรายงาน โดยสร้างหน้าในพื้นหลัง (หน้าซ่อนอยู่ ไม่กระทบที่ผู้ใช้เห็น)
+function sumPending(){const out={notes:0,report:0};try{renderNotes();out.notes=($("#notesBody").textContent.match(PEND_RE)||[]).length;}catch(e){}
+  try{renderReport();out.report=($("#rptBody").textContent.match(PEND_RE)||[]).length;}catch(e){}return out;}
+function renderSummary(){const B=$("#sumBody");const chk=sumChecks();const ic={ok:["✓","#e3f4ea","var(--ok)","เรียบร้อย"],warn:["!","#fff3d6","var(--warn)","ควรตรวจ"],bad:["✗","#fde4e4","var(--bad)","มีปัญหา"],todo:["…","#eef1f4","var(--muted)","ยังไม่ทำ"],skip:["–","#eef1f4","var(--muted)","ไม่บังคับ"]};
+  const nOk=chk.filter(c=>c.state==="ok").length;let h=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Summary · ภาพรวมงานสอบบัญชี</h2><button type="button" class="sec noprint" id="sumPrint">พิมพ์สรุป / PDF</button></div>
+   <p class="small">ตรวจสถานะทุกขั้นตอนตั้งแต่นำเข้า TB จนถึงออกงบการเงินและรายงาน กดปุ่ม "ไป" เพื่อไปแก้ที่หน้านั้น · เรียบร้อย ${nOk}/${chk.length} ข้อ</p>
+   <div style="height:8px;background:#eef1f4;border-radius:4px;overflow:hidden;margin-bottom:10px"><div style="height:100%;width:${Math.round(nOk/chk.length*100)}%;background:var(--ok)"></div></div>
+   <table><thead><tr><th style="width:44px">ขั้น</th><th>หัวข้อ</th><th style="width:110px">สถานะ</th><th>รายละเอียด</th><th class="noprint" style="width:60px"></th></tr></thead><tbody>
+   ${chk.map(c=>{const k=ic[c.state];return`<tr><td>${c.step}</td><td><b>${esc(c.title)}</b></td><td><span class="badge" style="background:${k[1]};color:${k[2]}">${k[0]} ${k[3]}</span></td><td>${c.detail}</td><td class="noprint"><button type="button" class="sec" data-go="${c.tab}" style="padding:2px 10px">ไป</button></td></tr>`;}).join("")}</tbody></table></div>`;
+  if(S.tb.accounts.length){const st=compute().st,yc=yLabel("cur"),yp=yLabel("py");const kf=[["รวมสินทรัพย์","ta"],["รวมหนี้สิน","tl"],["รวมส่วนของผู้ถือหุ้น","te"],["รวมรายได้","rev"],["กำไร (ขาดทุน) ก่อนภาษีเงินได้","pbt"],["กำไร (ขาดทุน) สุทธิ","np"]];
+    h+=`<div class="card"><h2>ตัวเลขสำคัญ (หลังปรับปรุง)</h2><table><thead><tr><th>รายการ</th><th class="n">${esc(yc)}</th><th class="n">${esc(yp)}</th><th class="n">เปลี่ยนแปลง</th><th class="n">%</th></tr></thead><tbody>${kf.map(([l,k])=>{const a=st.cur[k],b=st.py[k],d=a-b;return`<tr><td>${l}</td><td class="n">${fmt(a)}</td><td class="n">${fmt(b)}</td><td class="n">${fmt(d)}</td><td class="n">${Math.abs(b)>0.004?(d/Math.abs(b)*100).toFixed(2)+"%":"-"}</td></tr>`;}).join("")}</tbody></table></div>`;
+    const plImpact=e=>-e.lines.reduce((t,l)=>{const ln=l.code?S.mapping[l.code]:l.line;return t+(ln&&isPL(ln)?num(l.dr)-num(l.cr):0);},0);
+    const cur=S.adj.filter(e=>e.year==="cur");
+    h+=`<div class="card"><h2>รายการปรับปรุงปี ${esc(yc)} (${cur.length})</h2>${cur.length?`<table><thead><tr><th>เลขที่</th><th>ประเภท</th><th>คำอธิบาย</th><th class="n">จำนวนเงิน</th><th class="n">ผลต่อกำไรสุทธิ</th></tr></thead><tbody>${cur.map(e=>{const amt=e.lines.reduce((t,l)=>t+num(l.dr),0),pi=plImpact(e);return`<tr><td>${esc(e.no||"")}</td><td>${esc(e.type||"")}</td><td>${esc(e.desc||"")}</td><td class="n">${fmt(amt)}</td><td class="n ${pi<0?"bad":""}">${fmt(pi)}</td></tr>`;}).join("")}
+     <tr style="font-weight:700"><td colspan="4">รวมผลต่อกำไรสุทธิ</td><td class="n">${fmt(cur.reduce((t,e)=>t+plImpact(e),0))}</td></tr></tbody></table>`:'<p class="small">ยังไม่มีรายการปรับปรุง</p>'}</div>`;
+    h+=`<div class="card"><h2>สรุปการวางแผน</h2>${planSummaryHTML()}</div>`;}
+  B.innerHTML=h;
+  B.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
+  $("#sumPrint").onclick=()=>printView("#v-sum");}
+// ---- คำแนะนำขั้นตอนบนแต่ละหน้า ----
+const STEP_HINTS={company:[1,"กรอกข้อมูลกิจการ","ชื่อบริษัทและวันสิ้นรอบบัญชีใช้ในหัวงบ หมายเหตุ รายงาน และหนังสือยืนยันยอด ถ้าจะทำงบภาษาอังกฤษให้กรอกช่องภาษาอังกฤษด้วย","tb"],
+ tb:[2,"นำเข้างบทดลอง (TB) และจับคู่รายการในงบ","เลือกไฟล์ TB → โปรแกรมจัดกลุ่มบัญชีให้ → ตรวจแล้วกดรับ → ดู \"ตาราง TB\" ว่าดุลทั้งสองปีและจับคู่ครบ (นำเข้า GL เพื่อกระทบยอดได้ที่นี่)","adj"],
+ adj:[3,"บันทึกรายการปรับปรุง (AJE) และจัดประเภทใหม่ (RJE)","รายการที่ผู้สอบเสนอให้แก้ ยอดในงบและทุกหน้าจะคำนวณใหม่ทันที ร่าง RJE จาก Mapping ต้องกด \"รับ\" ก่อนจึงรวมในยอด","mat"],
+ mat:[4,"กำหนดความมีสาระสำคัญ (Materiality)","เลือกฐาน (Benchmark) และ % → ได้ OM, PM, CTT แล้วกด \"บันทึก Materiality\" ค่าเหล่านี้ใช้ใน Scoping และ Sampling","scope"],
+ scope:[5,"เลือกหมวดที่ต้องตรวจ (Scoping)","หมวดที่ยอดเกิน PM ถูกเลือกให้อัตโนมัติ ติ๊ก Qualitative เพิ่มได้เมื่อมีเหตุผลเชิงคุณภาพ ใช้ตารางนี้ Recheck ยอดปีนี้ ปรับปรุง และปีก่อน","lead"],
+ lead:[6,"ดูรายละเอียดรายหมวด (Leadsheet)","ยอดรายบัญชีของแต่ละรายการในงบ ก่อน/หลังปรับปรุง เทียบปีก่อน ใช้วิเคราะห์ความเปลี่ยนแปลงและอ้างอิงกระดาษทำการ","romm"],
+ romm:[7,"ประเมินความเสี่ยง (ROMM)","ประเมินความเสี่ยงสืบเนื่องและความเสี่ยงการควบคุมของแต่ละ Assertion ในหมวดที่ต้องตรวจ โปรแกรมแนะนำวิธีตรวจให้","samp"],
+ samp:[8,"สุ่มตัวอย่างและบันทึกผลตรวจ (Sampling)","นำเข้า GL → เลือกหมวด → สุ่มตามวิธีที่ประเมินไว้ → กรอกยอดที่ตรวจได้ → โปรแกรมประเมินผลเทียบ TM","tax"],
+ tax:[9,"คำนวณภาษีเงินได้นิติบุคคล (Tax Cal)","บวกกลับรายจ่ายต้องห้าม หักรายได้ยกเว้น เลือกอัตรา แล้วเทียบกับภาษีใน TB ถ้าไม่ตรงกด \"เพิ่มเป็น AJE\"","conf"],
+ conf:[10,"หนังสือยืนยันยอดและเอกสารงาน (Confirm)","ออกหนังสือตอบรับงาน หนังสือรับรองผู้บริหาร และหนังสือยืนยันยอด (Word/PDF) แล้วติดตามผลใน \"ทะเบียนคุม\"","sum"],
+ sum:[11,"ตรวจภาพรวมก่อนออกงบ (Summary)","ดูว่าขั้นตอนไหนยังค้าง ตัวเลขสำคัญ และรายการปรับปรุงทั้งหมด กด \"ไป\" เพื่อไปแก้","fs"],
+ fs:[12,"ออกงบการเงิน หมายเหตุ และรายงานผู้สอบ (Financial Statement)","ตรวจงบ → เติม [รอข้อมูล] ในหมายเหตุ → เลือกประเภทความเห็นในรายงาน → พิมพ์ PDF หรือดาวน์โหลด Excel เลือกภาษาไทย/อังกฤษได้","guide"]};
+function renderStepHint(){const g=tabGroup(curTab),H=STEP_HINTS[g],el=$("#stepHint");if(!el)return;let off=false;try{off=localStorage.getItem("auditProject.hideHints")==="1";}catch(e){}
+  if(!H||off){el.innerHTML=H&&off?'<div class="hintbar off noprint"><a href="#" id="hintOn">แสดงคำแนะนำขั้นตอน</a></div>':"";if($("#hintOn"))$("#hintOn").onclick=e=>{e.preventDefault();try{localStorage.removeItem("auditProject.hideHints");}catch(x){}renderStepHint();};return;}
+  const nx=TABS.find(t=>t[0]===H[3]);
+  el.innerHTML=`<div class="hintbar noprint"><span class="hstep">ขั้นที่ ${H[0]}</span><div><b>${esc(H[1])}</b><div class="small">${esc(H[2])}</div></div><span style="flex:1"></span>${nx?`<button type="button" class="sec" id="hintNext">ถัดไป: ${esc(nx[1])} →</button>`:""}<a href="#" id="hintOff" class="small" title="ซ่อนแถบคำแนะนำทุกหน้า">ซ่อน</a></div>`;
+  if($("#hintNext"))$("#hintNext").onclick=()=>{showTab(H[3]==="tb"&&!S.tb.accounts.length?"import":H[3]);window.scrollTo(0,0);};
+  $("#hintOff").onclick=e=>{e.preventDefault();try{localStorage.setItem("auditProject.hideHints","1");}catch(x){}renderStepHint();};}
+
 /* ---------------- print ---------------- */
 function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
 $("#btnPrintFS").onclick=()=>printView("#v-fs");
@@ -1727,7 +1881,7 @@ $("#btnXlsxFS").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้�
 
 /* ---------------- render ---------------- */
 function render(){renderCompany();renderUnmapped();
-  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab.startsWith("c_"))renderConf();if(curTab==="tax")renderTax();if(curTab==="samp")renderSamp();}
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab.startsWith("c_"))renderConf();if(curTab==="tax")renderTax();if(curTab==="sum")renderSummary();renderStepHint();if(curTab==="samp")renderSamp();}
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
