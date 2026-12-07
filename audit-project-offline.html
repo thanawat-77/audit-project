@@ -153,6 +153,24 @@ a.amt,a.nref{color:inherit;text-decoration:none;border-bottom:1px dotted var(--a
 .kpi b{display:block;font-size:18px}
 #banner{position:sticky;top:0;z-index:5}
 dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%}
+/* ---- auditor's report: A4 page laid out after the firm's Word form (Angsana New 16, margins T32 R20 B25 L30 mm) ---- */
+.rpage{page:rpt;position:relative;box-sizing:border-box;width:210mm;min-height:297mm;margin:0 auto 18px;padding:32mm 20.3mm 25.4mm 30mm;background:#fff;color:#000;border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;flex-direction:column;
+  font-family:"Angsana New","AngsanaUPC","TH Sarabun New","Sarabun",serif;font-size:16pt;line-height:20.5pt}
+.rpage .rlogo{position:absolute;top:6.7mm;left:30mm;width:36.5mm;height:auto}
+.rpage .rlh{position:absolute;top:7.5mm;color:#333;white-space:nowrap}
+.rpage .rlh b{color:#000}
+.rpage .rlh.en{left:80.7mm;font-family:"Times New Roman",serif;font-size:8.5pt;line-height:12.3pt}
+.rpage .rlh.th{left:130.5mm;font-size:11.5pt;line-height:12.3pt}
+.rpage .rp{margin:0 0 20.5pt;text-align:justify;text-justify:inter-character;border:1px dashed transparent;border-radius:3px}
+.rpage .rp:focus{border-color:var(--accent);outline:none;background:#fafcff}
+.rpage .rp.b{font-weight:700}.rpage .rp.h{font-weight:700;font-style:italic}
+.rpage .rp.bl{position:relative;padding-left:18pt;margin-bottom:10pt}
+.rpage .rp.bl::before{content:"•";position:absolute;left:2pt;top:0}
+.rpage .rsig{margin-top:auto;margin-bottom:52mm;line-height:20.5pt}
+.rpage.cover{padding-top:96mm;text-align:center}
+.rpage.cover .rp{font-weight:700;font-size:22pt;line-height:28pt;text-align:center;margin:0;padding-left:36pt}
+.rpage.cover .gap{height:28pt}
+@page rpt{size:A4 portrait;margin:0}
 @media (max-width:700px){main{padding:10px}.stmt{padding:16px 12px}}
 @media print{
   header.app,nav.tabs,.noprint,#banner{display:none!important}
@@ -167,6 +185,8 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   .note .txt{border:0!important}
   table{page-break-inside:auto}tr{page-break-inside:avoid;break-inside:avoid}thead{display:table-header-group}
   .note{page-break-inside:avoid;break-inside:avoid}
+  .rpage{border:0;box-shadow:none;margin:0;break-after:page;page-break-after:always}
+  .rpage .rp{border:0!important}
   mark{background:#fff3a3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:A4 portrait;margin:15mm}
 }
@@ -224,7 +244,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   <div id="leadBody"></div></div></section>
 <!-- Statements -->
 <section class="view" id="v-fs">
-  <div class="card noprint"><div class="row"><button id="btnPrintFS">พิมพ์งบการเงิน / บันทึก PDF</button><span id="fsCheck"></span></div></div>
+  <div class="card noprint"><div class="row"><button id="btnPrintFS">พิมพ์งบการเงิน / บันทึก PDF</button><button class="sec" id="btnXlsxFS" title="งบฐานะการเงิน งบกำไรขาดทุน งบส่วนของผู้ถือหุ้น และชีต TB-Grouping ยอดในงบเป็นสูตรจาก TB">ดาวน์โหลดงบการเงิน (Excel)</button><span id="fsCheck"></span></div></div>
   <div id="fsBody"></div>
 </section>
 <!-- Notes -->
@@ -233,6 +253,11 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   <p class="small">คลิกที่ข้อความเพื่อแก้ไข จุด [รอข้อมูล: ...] จะเน้นสีหลังออกจากช่อง ตารางตัวเลขคำนวณจาก TB หลังปรับปรุง</p>
   <details id="noteToggleBox" style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">เปิด/ปิดหมายเหตุแต่ละข้อ</summary><div id="noteToggles" style="margin-top:6px"></div></details></div>
   <div id="notesBody" class="npage"></div>
+</section>
+<!-- Auditor's report -->
+<section class="view" id="v-report">
+  <div class="card noprint" id="rptSetup"></div>
+  <div id="rptBody"></div>
 </section>
 <!-- Planning -->
 <section class="view" id="v-plan"><div id="planBody"></div></section>
@@ -298,6 +323,7 @@ let tbWB = null, tbFileName = "", GL = null;
 function newState(){return{app:APP_ID,version:APP_VER,company:{name:"",yearEnd:"",address:"",business:""},
   tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},leadNotes:{},notesText:{},
   autoMap:{},noteHidden:{},
+  report:Object.assign({auditor:"",cpa:"",firm:"",city:"",headEn:"",headTh:"",logo:"",date:"",cover:true},firmDefaults()),reportText:{},
   planning:{benchmark:"",pct:"",pmPct:75,cttPct:5,reason:"",saved:false,manualSig:{},sigReason:{},romm:{},irReason:{}},
   sampling:{}};}
 
@@ -318,7 +344,7 @@ function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 
 /* ---------------- tabs ---------------- */
-const TABS=[["company","ข้อมูลกิจการ"],["import","นำเข้า & จับคู่"],["tb","TB"],["adj","ADJ"],["lead","Leadsheet"],["fs","งบการเงิน"],["notes","หมายเหตุ"],["plan","วางแผน"],["samp","Sampling"]];
+const TABS=[["company","ข้อมูลกิจการ"],["import","นำเข้า & จับคู่"],["tb","TB"],["adj","ADJ"],["lead","Leadsheet"],["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"],["plan","วางแผน"],["samp","Sampling"]];
 let curTab="company";
 function showTab(t){curTab=t;document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+t));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));render();}
@@ -662,6 +688,142 @@ function renderFS(){
   $("#fsBody").querySelectorAll("[data-note]").forEach(a=>a.onclick=()=>{showTab("notes");setTimeout(()=>document.getElementById("note-"+a.dataset.note)?.scrollIntoView({behavior:"smooth"}),50);});
 }
 
+/* ---------------- Excel FS (.xlsx built by hand so fonts, borders and number formats survive) ---------------- */
+const XL_NUM='#,##0.00_);(#,##0.00);"-"_)';
+function xEsc(s){return String(s??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function xCol(i){let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function xlStyleBook(){
+  const fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'],xfs=[],keys={};
+  const add=(arr,x)=>{let i=arr.indexOf(x);if(i<0){arr.push(x);i=arr.length-1;}return i;};
+  function get(o={}){const k=JSON.stringify(o);if(k in keys)return keys[k];
+    const f=add(fonts,`<font>${o.b?"<b/>":""}${o.i?"<i/>":""}<sz val="${o.sz||16}"/><name val="Angsana New"/><family val="1"/><charset val="222"/></font>`);
+    const fl=o.fill?add(fills,`<fill><patternFill patternType="solid"><fgColor rgb="FF${o.fill}"/><bgColor indexed="64"/></patternFill></fill>`):0;
+    const bd=(o.top||o.bot)?add(borders,`<border><left/><right/>${o.top?'<top style="thin"><color auto="1"/></top>':"<top/>"}${o.bot?`<bottom style="${o.bot}"><color auto="1"/></bottom>`:"<bottom/>"}<diagonal/></border>`):0;
+    const nf=o.num?164:0;
+    const al=(o.al||o.ind||o.wrap||o.va)?`<alignment${o.al?` horizontal="${o.al}"`:""}${o.ind?` indent="${o.ind}"`:""}${o.wrap?' wrapText="1"':""}${o.va?` vertical="${o.va}"`:""}/>`:"";
+    xfs.push(`<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${bd}" xfId="0"${nf?' applyNumberFormat="1"':""} applyFont="1"${fl?' applyFill="1"':""}${bd?' applyBorder="1"':""}${al?` applyAlignment="1">${al}</xf>`:"/>"}`);
+    return keys[k]=xfs.length-1;}
+  get({});
+  return{get,xml:()=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="${xEsc(XL_NUM)}"/></numFmts><fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="${fills.length}">${fills.join("")}</fills><borders count="${borders.length}">${borders.join("")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`};
+}
+function xlSheetXML(sh){
+  const rows=sh.rows.map((r,ri)=>{if(!r||!r.length)return"";const cells=r.map((c,ci)=>{if(c==null)return"";const ref=xCol(ci)+(ri+1),s=c.s?` s="${c.s}"`:"";
+      if(c.f!=null){const isS=typeof c.v==="string";return`<c r="${ref}"${s}${isS?' t="str"':""}><f>${xEsc(c.f)}</f>${c.v==null?"":`<v>${isS?xEsc(c.v):r2(c.v)}</v>`}</c>`;}
+      if(typeof c.v==="number")return`<c r="${ref}"${s}><v>${r2(c.v)}</v></c>`;
+      if(c.v==null||c.v==="")return c.s?`<c r="${ref}"${s}/>`:"";
+      return`<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xEsc(c.v)}</t></is></c>`;}).join("");
+    return`<row r="${ri+1}"${r.ht?` ht="${r.ht}" customHeight="1"`:""}>${cells}</row>`;}).join("");
+  const pane=sh.freeze?`<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/>`:"";
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr>${sh.scale?"":'<pageSetUpPr fitToPage="1"/>'}</sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="${sh.grid?1:0}"${sh.active?' tabSelected="1"':""}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="21.75"/><cols>${sh.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData>${sh.merges.length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells>`:""}<pageMargins left="0.7" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape?"landscape":"portrait"}" ${sh.scale?`scale="${sh.scale}"`:'fitToWidth="1" fitToHeight="0"'}/>${sh.breaks.length?`<rowBreaks count="${sh.breaks.length}" manualBreakCount="${sh.breaks.length}">${sh.breaks.map(b=>`<brk id="${b}" max="16383" man="1"/>`).join("")}</rowBreaks>`:""}</worksheet>`;
+}
+function xlZip(sheets,styles){
+  if(!XLSX.CFB)throw new Error("ไลบรารี Excel ไม่รองรับการสร้างไฟล์ zip");
+  const enc=new TextEncoder(),z=XLSX.CFB.utils.cfb_new(),put=(p,s)=>XLSX.CFB.utils.cfb_add(z,p,enc.encode(s));
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  put("[Content_Types].xml",`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`);
+  put("_rels/.rels",`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  put("xl/_rels/workbook.xml.rels",`${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${REL}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`);
+  const pa=sheets.map((s,i)=>s.printCols?`<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${xEsc(s.name.replace(/'/g,"''"))}'!$A$1:$${s.printCols}$${s.rows.length}</definedName>`:"").join("");
+  put("xl/workbook.xml",`${H}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets>${pa?`<definedNames>${pa}</definedNames>`:""}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+  put("xl/styles.xml",styles.xml());
+  sheets.forEach((s,i)=>put(`xl/worksheets/sheet${i+1}.xml`,xlSheetXML(s)));
+  return XLSX.CFB.write(z,{type:"array",fileType:"zip"});
+}
+// งบการเงิน Excel: ยอดทุกบรรทัดเป็นสูตร SUMIF จากชีต TB-Grouping ผลรวมเป็นสูตร SUM แก้ TB ในไฟล์แล้วงบคำนวณใหม่ได้
+function buildFSWorkbook(){
+  const C=compute(),L=C.lines,st=C.st,NN=noteNumbers().map,ed=thDate(S.company.yearEnd),yc=yLabel("cur"),yp=yLabel("py");
+  const X=xlStyleBook(),sx=o=>X.get(o);
+  const PEND="FFF3A3",pend=t=>/\[รอข้อมูล/.test(String(t));
+  const T=(v,o={})=>({v,s:sx(pend(v)?Object.assign({fill:PEND},o):o)});
+  const N=(v,f,o={})=>({v,f,s:sx(Object.assign({num:1,al:"right"},o))});
+  const TBN="TB-Grouping",q=n=>`'${n.replace(/'/g,"''")}'`,SN={bs:"งบฐานะการเงิน",pl:"งบกำไรขาดทุน",eq:"งบส่วนของผู้ถือหุ้น"};
+  const sumif=(n,col)=>`SUMIF(${q(TBN)}!$C:$C,"${n.replace(/"/g,'""')}",${q(TBN)}!$${col}:$${col})`;
+  const lineF=(n,col)=>{let b=sumif(n,col);if(n==="รายได้อื่น")b=`(${b}+MIN(${sumif(NET_LINE,col)},0))`;if(n==="ค่าใช้จ่ายในการบริหาร")b=`(${b}+MAX(${sumif(NET_LINE,col)},0))`;return(LINES.find(l=>l.name===n).nat==="C"?"-":"")+b;};
+  const has=n=>Math.abs(L.cur[n]||0)>0.004||Math.abs(L.py[n]||0)>0.004;
+  const co=S.company.name||"[รอข้อมูล: ชื่อบริษัท]";
+  const fsSheet=name=>({name,rows:[],merges:[],cols:[58,10,17,17],breaks:[],printCols:"D"});
+  const head=(sh,title,period)=>{for(const t of [co,title,period]){sh.merges.push(`A${sh.rows.length+1}:D${sh.rows.length+1}`);sh.rows.push([T(t,{b:1,al:"center"})]);}
+    sh.rows.push([]);sh.rows.push([null,null,null,T("หน่วย : บาท",{b:1,al:"right"})]);};
+  const colHead=sh=>{const r=[null,T("หมายเหตุ",{b:1,al:"center",bot:"thin"}),T(yc,{b:1,al:"center",bot:"thin"}),T(yp,{b:1,al:"center",bot:"thin"})];sh.rows.push(r);};
+  const lineRow=(sh,n,lab,ind=2)=>{const no=NN[n];sh.rows.push([T(lab||n,{ind}),no?{v:no,s:sx({al:"center"})}:null,N(shown(n,L.cur[n]),lineF(n,"F")),N(shown(n,L.py[n]),lineF(n,"I"))]);return sh.rows.length;};
+  const totRow=(sh,lab,a,b,fa,fb,kind="sub",ind=1)=>{const st_=kind==="grand"?{b:1,top:1,bot:"double"}:kind==="sub"?{top:1}:{b:1};
+    sh.rows.push([T(lab,{b:kind!=="sub"?1:0,ind:kind==="sub"?ind:0}),null,N(a,fa,st_),N(b,fb,st_)]);return sh.rows.length;};
+  const txt=(sh,t,o={})=>sh.rows.push([T(t,o)]);
+  const sumRange=(col,r1,r2)=>r2>=r1?`SUM(${col}${r1}:${col}${r2})`:"0";
+  const block=(sh,cat)=>{const r1=sh.rows.length+1;let any=false;for(const l of LINES.filter(l=>l.cat===cat))if(has(l.name)){lineRow(sh,l.name);any=true;}return[r1,sh.rows.length];};
+  const foot=(sh,approve)=>{sh.rows.push([]);txt(sh,"หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้");sh.rows.push([]);
+    const mid=t=>{sh.merges.push(`A${sh.rows.length+1}:D${sh.rows.length+1}`);sh.rows.push([T(t,{al:"center"})]);};
+    if(approve){const r=sh.rows.length+1;sh.merges.push(`A${r}:D${r}`);const row=[T("งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้น ครั้งที่ [รอข้อมูล: ครั้งที่/ปี] เมื่อวันที่ [รอข้อมูล: วันที่ประชุม]",{al:"center",wrap:1})];row.ht=44;sh.rows.push(row);sh.rows.push([]);}
+    mid("ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ");sh.rows.push([]);sh.rows.push([]);
+    mid("ลงชื่อ ................................................ กรรมการ");mid("( [รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม] )");};
+  // ---- งบกำไรขาดทุน (สร้างก่อน เพราะงบฐานะการเงินอ้างกำไรสุทธิ) ----
+  const pl=fsSheet(SN.pl);head(pl,"งบกำไรขาดทุน","สำหรับปีสิ้นสุดวันที่ "+ed);colHead(pl);
+  txt(pl,"รายได้",{b:1});let a1=pl.rows.length+1;for(const l of LINES.filter(l=>l.cat==="รายได้"))if(has(l.name))lineRow(pl,l.name,null,1);
+  const rRev=totRow(pl,"รวมรายได้",st.cur.rev,st.py.rev,sumRange("C",a1,pl.rows.length),sumRange("D",a1,pl.rows.length),"sub",2);
+  txt(pl,"ค่าใช้จ่าย",{b:1});a1=pl.rows.length+1;for(const n of ["ต้นทุนขาย","ต้นทุนการให้บริการ","ค่าใช้จ่ายในการขาย","ค่าใช้จ่ายในการบริหาร","ค่าใช้จ่ายอื่น"])if(has(n))lineRow(pl,n,null,1);
+  const rExp=totRow(pl,"รวมค่าใช้จ่าย",st.cur.exp,st.py.exp,sumRange("C",a1,pl.rows.length),sumRange("D",a1,pl.rows.length),"sub",2);
+  const rEbit=totRow(pl,"กำไร (ขาดทุน) ก่อนต้นทุนทางการเงินและภาษีเงินได้",st.cur.ebit,st.py.ebit,`C${rRev}-C${rExp}`,`D${rRev}-D${rExp}`,"bold");
+  const rFc=lineRow(pl,"ต้นทุนทางการเงิน",null,1);
+  const rPbt=totRow(pl,"กำไร (ขาดทุน) ก่อนภาษีเงินได้",st.cur.pbt,st.py.pbt,`C${rEbit}-C${rFc}`,`D${rEbit}-D${rFc}`,"bold");
+  const rTax=lineRow(pl,"ภาษีเงินได้",null,1);
+  const rNp=totRow(pl,"กำไร (ขาดทุน) สุทธิ",st.cur.np,st.py.np,`C${rPbt}-C${rTax}`,`D${rPbt}-D${rTax}`,"grand");
+  foot(pl,false);
+  const NP=y=>`${q(SN.pl)}!${y==="cur"?"C":"D"}${rNp}`;
+  // ---- งบฐานะการเงิน ----
+  const bs=fsSheet(SN.bs);bs.active=true;head(bs,"งบฐานะการเงิน","ณ วันที่ "+ed);colHead(bs);
+  txt(bs,"สินทรัพย์",{b:1});txt(bs,"สินทรัพย์หมุนเวียน");let [k1,k2]=block(bs,"สินทรัพย์หมุนเวียน");
+  const rCA=totRow(bs,"รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca,sumRange("C",k1,k2),sumRange("D",k1,k2));
+  txt(bs,"สินทรัพย์ไม่หมุนเวียน");[k1,k2]=block(bs,"สินทรัพย์ไม่หมุนเวียน");
+  const rNCA=totRow(bs,"รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca,sumRange("C",k1,k2),sumRange("D",k1,k2));
+  const rTA=totRow(bs,"รวมสินทรัพย์",st.cur.ta,st.py.ta,`C${rCA}+C${rNCA}`,`D${rCA}+D${rNCA}`,"grand");
+  foot(bs,true);bs.breaks.push(bs.rows.length);
+  head(bs,"งบฐานะการเงิน (ต่อ)","ณ วันที่ "+ed);colHead(bs);
+  txt(bs,"หนี้สินและส่วนของผู้ถือหุ้น",{b:1});txt(bs,"หนี้สินหมุนเวียน");[k1,k2]=block(bs,"หนี้สินหมุนเวียน");
+  const rCL=totRow(bs,"รวมหนี้สินหมุนเวียน",st.cur.cl,st.py.cl,sumRange("C",k1,k2),sumRange("D",k1,k2));
+  txt(bs,"หนี้สินไม่หมุนเวียน");[k1,k2]=block(bs,"หนี้สินไม่หมุนเวียน");
+  const rNCL=totRow(bs,"รวมหนี้สินไม่หมุนเวียน",st.cur.ncl,st.py.ncl,sumRange("C",k1,k2),sumRange("D",k1,k2));
+  const rTL=totRow(bs,"รวมหนี้สิน",st.cur.tl,st.py.tl,`C${rCL}+C${rNCL}`,`D${rCL}+D${rNCL}`);
+  txt(bs,"ส่วนของผู้ถือหุ้น");txt(bs,"ทุนจดทะเบียน",{ind:2});
+  const capLab="หุ้นสามัญ [รอข้อมูล: จำนวนหุ้น] หุ้น มูลค่าหุ้นละ [รอข้อมูล: มูลค่าต่อหุ้น] บาท";
+  {const r=[T(capLab,{ind:3,wrap:1}),null,T("[รอข้อมูล]",{al:"right",va:"bottom"}),T("[รอข้อมูล]",{al:"right",va:"bottom"})];r.ht=44;bs.rows.push(r);}
+  txt(bs,"ทุนที่ออกและชำระแล้ว",{ind:2});const rCap=lineRow(bs,CAP_LINE,capLab,3);bs.rows[rCap-1][0]=T(capLab,{ind:3,wrap:1});bs.rows[rCap-1].ht=44;for(const c of bs.rows[rCap-1].slice(1))if(c)c.s=sx(c.f!=null?{num:1,al:"right",va:"bottom"}:{al:"center",va:"bottom"});
+  txt(bs,"กำไร (ขาดทุน) สะสม",{ind:1});
+  bs.rows.push([T("ยังไม่ได้จัดสรร",{ind:2}),null,N(st.cur.reEnd,`-${sumif(RE_LINE,"F")}+${NP("cur")}`),N(st.py.reEnd,`-${sumif(RE_LINE,"I")}+${NP("py")}`)]);const rRE=bs.rows.length;
+  const rTE=totRow(bs,"รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te,`C${rCap}+C${rRE}`,`D${rCap}+D${rRE}`);
+  const rTLE=totRow(bs,"รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,`C${rTL}+C${rTE}`,`D${rTL}+D${rTE}`,"grand");
+  foot(bs,false);
+  // ---- งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น ----
+  const eq=fsSheet(SN.eq);eq.cols=[52,17,17,17];head(eq,"งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น","สำหรับปีสิ้นสุดวันที่ "+ed);
+  const hr=[null,...["ทุนเรือนหุ้น\nที่ชำระแล้ว","กำไร (ขาดทุน)\nสะสม","รวม"].map(t=>T(t,{b:1,al:"center",bot:"thin",wrap:1,va:"bottom"}))];hr.ht=44;eq.rows.push(hr);
+  const capC=y=>`${q(SN.bs)}!${y==="cur"?"C":"D"}${rCap}`;
+  const eqRow=(lab,a,fa,b,fb,kind)=>{const o=kind==="g"?{b:1,top:1,bot:"double"}:kind==="s"?{b:1,top:1}:kind==="b"?{b:1}:{};const r=eq.rows.length+1;
+    eq.rows.push([T(lab,{b:kind?1:0}),N(a,fa,o),N(b,fb,o),N(a+b,`B${r}+C${r}`,o)]);return r;};
+  const e1=eqRow("ยอดคงเหลือ ณ วันที่ 1 มกราคม "+yp,st.py.cap,capC("py"),st.py.reOpen,`-${sumif(RE_LINE,"I")}`,"b");
+  const e2=eqRow("กำไร (ขาดทุน) สุทธิ",0,"0",st.py.np,NP("py"),"");
+  const e3=eqRow("ยอดคงเหลือ ณ วันที่ 31 ธันวาคม "+yp,st.py.cap,`B${e1}+B${e2}`,st.py.reEnd,`C${e1}+C${e2}`,"s");
+  const e4=eqRow("กำไร (ขาดทุน) สุทธิ",0,"0",st.cur.np,NP("cur"),"");
+  eqRow("ยอดคงเหลือ ณ วันที่ 31 ธันวาคม "+yc,st.cur.cap,capC("cur"),st.py.reEnd+st.cur.np,`C${e3}+C${e4}`,"g");
+  foot(eq,false);
+  // ---- TB-Grouping ----
+  const tb={name:TBN,rows:[],merges:[],cols:[12,42,48,16,16,16,16,16,16],breaks:[],freeze:4,grid:true,printCols:"I",landscape:true};
+  tb.rows.push([T("งบทดลองและการจัดกลุ่มบัญชี (Grouping) ยอดเดบิต + / เครดิต −",{b:1})]);tb.rows.push([T(co)]);tb.rows.push([]);
+  const H=o=>Object.assign({b:1,al:"center",wrap:1,va:"center",fill:"F0F2F5",bot:"thin"},o);
+  const hd=["รหัสบัญชี","ชื่อบัญชี","รายการในงบ",`${yc} ก่อนปรับปรุง`,`${yc} รายการปรับปรุง`,`${yc} หลังปรับปรุง`,`${yp} ก่อนปรับปรุง`,`${yp} รายการปรับปรุง`,`${yp} หลังปรับปรุง`].map(t=>({v:t,s:sx(H())}));hd.ht=44;tb.rows.push(hd);
+  const aa={cur:adjByAcct("cur"),py:adjByAcct("py")},al={cur:adjByLine("cur"),py:adjByLine("py")};
+  const t0=tb.rows.length+1;const nS=o=>Object.assign({num:1,al:"right"},o);
+  const tbRow=(code,name,line,bc,ac,bp,ap)=>{const r=tb.rows.length+1;tb.rows.push([{v:code,s:sx({})},{v:name,s:sx({})},T(line),{v:r2(bc),s:sx(nS({}))},{v:r2(ac),s:sx(nS({}))},N(bc+ac,`D${r}+E${r}`),{v:r2(bp),s:sx(nS({}))},{v:r2(ap),s:sx(nS({}))},N(bp+ap,`G${r}+H${r}`)]);};
+  for(const a of S.tb.accounts)tbRow(a.code,a.name,S.mapping[a.code]||"(ยังไม่จับคู่)",a.cur,aa.cur[a.code]||0,a.py,aa.py[a.code]||0);
+  for(const t of new Set([...Object.keys(al.cur),...Object.keys(al.py)]))tbRow("","ปรับปรุงระดับรายการในงบ (ไม่ระบุรหัสบัญชี)",t,0,al.cur[t]||0,0,al.py[t]||0);
+  const t1=tb.rows.length,G={b:1,top:1,bot:"double"};const sums=k=>{const s={};for(const y of ["cur","py"]){let b=0,a=0;for(const x of S.tb.accounts){b+=y==="cur"?x.cur:x.py;a+=aa[y][x.code]||0;}for(const v of Object.values(al[y]))a+=v;s[y]=[b,a];}return s;};const SS=sums();
+  tb.rows.push([T("รวม (ต้องเป็นศูนย์)",{b:1}),null,null,...["D","E","F","G","H","I"].map((c,i)=>N([SS.cur[0],SS.cur[1],SS.cur[0]+SS.cur[1],SS.py[0],SS.py[1],SS.py[0]+SS.py[1]][i],`ROUND(SUM(${c}${t0}:${c}${t1}),2)`,G))]);
+  tb.rows.push([]);
+  tb.rows.push([T("ตรวจ: รวมสินทรัพย์ − รวมหนี้สินและส่วนของผู้ถือหุ้น (ต้องเป็นศูนย์)",{b:1}),null,null,null,null,N(st.cur.diff,`${q(SN.bs)}!C${rTA}-${q(SN.bs)}!C${rTLE}`,{b:1}),null,null,N(st.py.diff,`${q(SN.bs)}!D${rTA}-${q(SN.bs)}!D${rTLE}`,{b:1})]);
+  // ตั้ง scale เอง (fit-to-page ทำให้ Excel ไม่สนใจตัวแบ่งหน้า): แถว ~23.4pt, คอลัมน์ ~5.4pt ต่อหน่วย, พื้นที่พิมพ์ A4 ~508x750pt
+  for(const sh of [bs,pl,eq]){const cuts=[0,...sh.breaks,sh.rows.length];let tall=0;for(let i=1;i<cuts.length;i++){let h=0;for(let r=cuts[i-1];r<cuts[i];r++)h+=(sh.rows[r]&&sh.rows[r].ht)||23.4;tall=Math.max(tall,h);}
+    const wide=sh.cols.reduce((a,b)=>a+b,0)*5.4;sh.scale=Math.max(50,Math.min(100,Math.floor(Math.min(508/wide,745/tall)*100)));}
+  return xlZip([bs,pl,eq,tb],X);
+}
+
 /* ---------------- Notes ---------------- */
 // ถ้อยคำตามแบบ draft-notes-2568.docx (เฉพาะถ้อยคำ ข้อมูลเฉพาะบริษัทดึงจากข้อมูลกิจการ)
 function P_(t){return`[รอข้อมูล: ${t}]`;}
@@ -920,20 +1082,87 @@ function validateProject(o){const err=[];if(!o||typeof o!=="object")return["ไ�
 function openJsonText(t){let o;try{o=JSON.parse(t);}catch(e){banner("อ่านไฟล์ JSON ไม่ได้: "+esc(e.message),"bad",0);return;}const err=validateProject(o);
   if(err.length){banner("ไฟล์ไม่ถูกต้อง ไม่ได้แทนที่งานปัจจุบัน: "+esc(err.join(" · ")),"bad",0);return;}
   const b=$("#banner");b.innerHTML=`<div class="msg warn" style="margin:0 16px">ไฟล์ถูกต้อง (${o.tb.accounts.length} บัญชี, ADJ ${o.adj.length} รายการ) แทนที่งานที่เปิดอยู่หรือไม่? <button id="jYes">แทนที่</button> <button class="sec" id="jNo">ยกเลิก</button></div>`;
-  $("#jYes").onclick=()=>{GL=o.gl||null;delete o.gl;S=Object.assign(newState(),o);S.planning=Object.assign(newState().planning,o.planning||{});b.innerHTML="";banner("เปิดงานแล้ว");render();};$("#jNo").onclick=()=>b.innerHTML="";}
+  $("#jYes").onclick=()=>{GL=o.gl||null;delete o.gl;S=Object.assign(newState(),o);S.planning=Object.assign(newState().planning,o.planning||{});S.report=Object.assign(newState().report,o.report||{});S.reportText=o.reportText||{};b.innerHTML="";banner("เปิดงานแล้ว");render();};$("#jNo").onclick=()=>b.innerHTML="";}
+
+/* ---------------- Auditor's report (wording and page layout follow the firm's Word form) ---------------- */
+// ข้อมูลสำนักงานเก็บในเครื่องนี้ (localStorage) เมื่อกดบันทึก เพื่อไม่ต้องกรอกใหม่ทุกงาน
+function firmDefaults(){let o={};try{o=JSON.parse(localStorage.getItem("auditProject.firm")||"{}")||{};}catch(e){}const r={};for(const k of ["auditor","cpa","firm","city","headEn","headTh","logo"])if(typeof o[k]==="string")r[k]=o[k];return r;}
+function reportDefaults(){
+  const co=S.company.name||P_("ชื่อบริษัท"),ed=S.company.yearEnd?thDate(S.company.yearEnd):P_("วันสิ้นรอบบัญชี");
+  return{
+  cv1:co,cv2:"รายงาน และ งบการเงิน",cv3:"วันที่ "+ed,
+  title:"รายงานของผู้สอบบัญชีรับอนุญาต",
+  to:`เสนอ ผู้ถือหุ้นของ${co}`,
+  hOp:"ความเห็น",
+  op1:`ข้าพเจ้าได้ตรวจสอบงบการเงินของ${co} ซึ่งประกอบด้วยงบฐานะการเงิน ณ วันที่ ${ed} งบกำไรขาดทุน และงบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น สำหรับปีสิ้นสุดวันเดียวกันและหมายเหตุประกอบงบการเงินรวมถึงหมายเหตุสรุปนโยบายการบัญชีที่สำคัญ`,
+  op2:`ข้าพเจ้าเห็นว่า งบการเงินข้างต้นนี้แสดงฐานะการเงินของ${co} ณ วันที่ ${ed} และผลการดำเนินงานสำหรับปีสิ้นสุดวันเดียวกัน โดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ`,
+  hBasis:"เกณฑ์ในการแสดงความเห็น",
+  basis:"ข้าพเจ้าได้ปฏิบัติงานตรวจสอบตามมาตรฐานการสอบบัญชี ความรับผิดชอบของข้าพเจ้าได้กล่าวไว้ในส่วนของความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงินในรายงานของข้าพเจ้า ข้าพเจ้ามีความเป็นอิสระจากบริษัทตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี รวมถึง มาตรฐานเรื่องความเป็นอิสระที่กำหนดโดยสภาวิชาชีพบัญชี (ประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี) ในส่วนที่เกี่ยวข้องกับการตรวจสอบงบการเงิน และข้าพเจ้าได้ปฏิบัติตามความรับผิดชอบด้านจรรยาบรรณอื่นๆ ตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี ข้าพเจ้าเชื่อว่าหลักฐานการสอบบัญชีที่ข้าพเจ้าได้รับเพียงพอและเหมาะสมเพื่อใช้เป็นเกณฑ์ในการแสดงความเห็นของข้าพเจ้า",
+  hMg:"ความรับผิดชอบของผู้บริหารต่องบการเงิน",
+  mg1:"ผู้บริหารมีหน้าที่รับผิดชอบในการจัดทำและนำเสนองบการเงินเหล่านี้โดยถูกต้องตามที่ควรตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ และรับผิดชอบเกี่ยวกับการควบคุมภายในที่ผู้บริหารพิจารณาว่าจำเป็นเพื่อให้สามารถจัดทำงบการเงินที่ปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญไม่ว่าจะเกิดจากการทุจริตหรือข้อผิดพลาด",
+  mg2:"ในการจัดทำงบการเงิน ผู้บริหารรับผิดชอบในการประเมินความสามารถของบริษัทในการดำเนินงานต่อเนื่อง เปิดเผยเรื่องที่เกี่ยวกับการดำเนินงานต่อเนื่อง (ตามความเหมาะสม) และการใช้เกณฑ์การบัญชีสำหรับการดำเนินงานต่อเนื่องเว้นแต่ผู้บริหารมีความตั้งใจที่จะเลิกบริษัทหรือหยุดดำเนินงานหรือไม่สามารถดำเนินงานต่อเนื่องต่อไปได้",
+  hAu:"ความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงิน",
+  au1:"การตรวจสอบของข้าพเจ้ามีวัตถุประสงค์เพื่อให้ได้ความเชื่อมั่นอย่างสมเหตุสมผลว่างบการเงินโดยรวมปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญหรือไม่ ไม่ว่าจะเกิดจากการทุจริตหรือข้อผิดพลาด และเสนอรายงานของผู้สอบบัญชีซึ่งรวมความเห็นของข้าพเจ้าอยู่ด้วย ความเชื่อมั่น อย่างสมเหตุสมผล คือความเชื่อมั่นในระดับสูงแต่ไม่ได้เป็นการรับประกันว่าการปฏิบัติงานตรวจสอบ ตามมาตรฐานการสอบบัญชีจะสามารถตรวจพบข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญที่มีอยู่ได้เสมอไป ข้อมูลที่ขัดต่อข้อเท็จจริงอาจเกิดจากการทุจริตหรือข้อผิดพลาดและถือว่ามีสาระสำคัญเมื่อคาดการณ์ได้ อย่างสมเหตุสมผลว่ารายการที่ขัดต่อข้อเท็จจริงแต่ละรายการหรือทุกรายการรวมกันจะมีผลต่อการตัดสินใจทางเศรษฐกิจของผู้ใช้งบการเงินจากการใช้งบการเงินเหล่านี้",
+  au2:"ในการตรวจสอบของข้าพเจ้าตามมาตรฐานการสอบบัญชี ข้าพเจ้าได้ใช้ดุลยพินิจและการสังเกตและสงสัยเยี่ยงผู้ประกอบวิชาชีพตลอดการตรวจสอบ การปฏิบัติงานของข้าพเจ้ารวมถึง",
+  b1:"ระบุและประเมินความเสี่ยงจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญในงบการเงิน ไม่ว่าจะเกิดจากการทุจริตหรือข้อผิดพลาด ออกแบบและปฏิบัติงานตามวิธีการตรวจสอบ เพื่อตอบสนองต่อความเสี่ยงเหล่านั้น และได้หลักฐานการสอบบัญชีที่เพียงพอและเหมาะสม เพื่อเป็นเกณฑ์ในการแสดงความเห็นของข้าพเจ้า ความเสี่ยงที่ไม่พบข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญซึ่งเป็นผลมาจากการทุจริตจะสูงกว่าความเสี่ยงที่เกิดจากข้อผิดพลาด เนื่องจากการทุจริตอาจเกี่ยวกับ การสมรู้ร่วมคิด การปลอมแปลงเอกสารหลักฐาน การตั้งใจละเว้นการแสดงข้อมูล การแสดงข้อมูลที่ไม่ตรงตามข้อเท็จจริงหรือการแทรกแซงการควบคุมภายใน",
+  b2:"ทำความเข้าใจในระบบการควบคุมภายในที่เกี่ยวข้องกับการตรวจสอบ เพื่อออกแบบวิธีการตรวจสอบที่เหมาะสมกับสถานการณ์ แต่ไม่ใช่เพื่อวัตถุประสงค์ในการแสดงความเห็นต่อความมีประสิทธิผลของการควบคุมภายในของบริษัท",
+  b3:"ประเมินความเหมาะสมของนโยบายการบัญชีที่ผู้บริหารใช้และความสมเหตุสมผลของประมาณการทางบัญชีและการเปิดเผยข้อมูลที่เกี่ยวข้องซึ่งจัดทำขึ้นโดยผู้บริหาร",
+  b4:"สรุปเกี่ยวกับความเหมาะสมของการใช้เกณฑ์การบัญชีสำหรับการดำเนินงานต่อเนื่องของผู้บริหารและจากหลักฐานการสอบบัญชีที่ได้รับ สรุปว่ามีความไม่แน่นอนที่มีสาระสำคัญที่เกี่ยวกับเหตุการณ์หรือสถานการณ์ที่อาจเป็นเหตุให้เกิดข้อสงสัยอย่างมีนัยสำคัญต่อความสามารถของบริษัทในการดำเนินงานต่อเนื่องหรือไม่ ถ้าข้าพเจ้าได้ข้อสรุปว่ามีความไม่แน่นอนที่มีสาระสำคัญ ข้าพเจ้าต้องกล่าวไว้ในรายงานของผู้สอบบัญชีของข้าพเจ้าถึงการเปิดเผยที่เกี่ยวข้องในงบการเงิน หรือถ้าการเปิดเผยดังกล่าวไม่เพียงพอ ความเห็นของข้าพเจ้าจะเปลี่ยนแปลงไป ข้อสรุปของข้าพเจ้าขึ้นอยู่กับหลักฐานการสอบบัญชีที่ได้รับจนถึงวันที่ในรายงานของผู้สอบบัญชีของข้าพเจ้า",
+  b5:"ประเมินการนำเสนอ โครงสร้างและเนื้อหาของงบการเงินโดยรวม รวมถึงการเปิดเผยว่างบการเงินแสดงรายการและเหตุการณ์ในรูปแบบที่ทำให้มีการนำเสนอข้อมูลโดยถูกต้องตามที่ควร",
+  comm:"ข้าพเจ้าได้สื่อสารกับผู้บริหารเกี่ยวกับขอบเขตและช่วงเวลาของการตรวจสอบตามที่ได้วางแผนไว้ ประเด็นที่มีนัยสำคัญที่พบจากการตรวจสอบ รวมถึงข้อบกพร่องที่มีนัยสำคัญในระบบการควบคุมภายในซึ่งข้าพเจ้าได้พบในระหว่างการตรวจสอบของข้าพเจ้า"};
+}
+function rptText(k){const D=reportDefaults();return S.reportText[k]!=null?S.reportText[k]:D[k];}
+function rptPara(k,cls=""){return`<div class="rp ${cls}" contenteditable="true" data-rk="${k}">${hlPending(rptText(k)).replace(/\n/g,"<br>")}</div>`;}
+function rptLetterhead(){const R=S.report,blk=(t,cls)=>{const ls=String(t||"").split(/\n/).filter(x=>x.trim());return ls.length?`<div class="rlh ${cls}">${ls.map((l,i)=>i===0?`<b>${esc(l)}</b>`:esc(l)).join("<br>")}</div>`:"";};return blk(R.headEn,"en")+blk(R.headTh,"th");}
+function rptLogo(){return S.report.logo?`<img class="rlogo" src="${esc(S.report.logo)}" alt="">`:"";}
+function renderReportPages(){
+  const R=S.report,lg=rptLogo(),pv=(v,t)=>v?esc(v):hlPending(P_(t));
+  const rd=R.date?thDate(R.date):P_("วันที่ในรายงาน");
+  const cover=R.cover?`<div class="rpage cover">${rptPara("cv1")}<div class="gap"></div>${rptPara("cv2")}${rptPara("cv3")}</div>`:"";
+  const p1=`<div class="rpage">${lg}${rptLetterhead()}${rptPara("title","b")}${rptPara("to","b")}${rptPara("hOp","h")}${rptPara("op1")}${rptPara("op2")}${rptPara("hBasis","h")}${rptPara("basis")}</div>`;
+  const p2=`<div class="rpage">${lg}${rptPara("hMg","h")}${rptPara("mg1")}${rptPara("mg2")}${rptPara("hAu","h")}${rptPara("au1")}</div>`;
+  const p3=`<div class="rpage">${lg}${rptPara("au2")}${["b1","b2","b3","b4","b5"].map(k=>rptPara(k,"bl")).join("")}</div>`;
+  const p4=`<div class="rpage">${lg}${rptPara("comm")}<div class="rsig">${pv(R.auditor,"ชื่อผู้สอบบัญชี")}<br>ผู้สอบบัญชีรับอนุญาตเลขที่ ${pv(R.cpa,"เลขทะเบียน")}<br><br>${pv(R.firm,"ชื่อสำนักงานสอบบัญชี")}<br>${pv(R.city,"จังหวัดที่ลงนาม")}: ${hlPending(rd)}</div></div>`;
+  $("#rptBody").innerHTML=cover+p1+p2+p3+p4;
+  const n=($("#rptBody").innerText.match(/\[รอข้อมูล/g)||[]).length;$("#rptPend").innerHTML=n?`<span class="badge" style="background:#fff3a3">[รอข้อมูล] ค้าง ${n} จุด</span>`:'<span class="ok">ครบทุกช่อง</span>';
+  $("#rptBody").querySelectorAll("[data-rk]").forEach(el=>el.addEventListener("blur",()=>{const k=el.dataset.rk,t=el.innerText.replace(/ /g," ").replace(/\n{2,}/g,"\n").trim(),D=reportDefaults();
+    if(t===String(D[k]).trim())delete S.reportText[k];else S.reportText[k]=t;renderReportPages();}));
+}
+function renderReport(){
+  const R=S.report,f=(k,lab,ph="",type="text")=>`<label>${lab}<input data-rf="${k}" type="${type}" value="${esc(R[k])}" placeholder="${esc(ph)}"></label>`;
+  $("#rptSetup").innerHTML=`<h2>รายงานของผู้สอบบัญชีรับอนุญาต</h2>
+   <div class="grid2">${f("auditor","ชื่อผู้สอบบัญชี","เช่น นายสมชาย ใจดี")}${f("cpa","ผู้สอบบัญชีรับอนุญาตเลขที่","เช่น 1234")}${f("firm","ชื่อสำนักงาน (บรรทัดลงนาม)","เช่น บริษัท ... จำกัด")}${f("city","จังหวัดที่ลงนาม","เช่น กรุงเทพมหานคร")}${f("date","วันที่ในรายงาน","","date")}
+    <label>โลโก้สำนักงาน (PNG/JPG)<span class="row" style="align-items:center">${R.logo?`<img src="${esc(R.logo)}" style="height:34px;border:1px solid var(--line)">`:""}<input id="rptLogo" type="file" accept="image/png,image/jpeg">${R.logo?'<button class="sec" id="rptLogoDel" type="button">ลบโลโก้</button>':""}</span></label>
+    <label>หัวกระดาษหน้าแรก ภาษาอังกฤษ (บรรทัดแรกตัวหนา)<textarea data-rf="headEn" rows="5" placeholder="ชื่อสำนักงาน&#10;ที่อยู่&#10;อีเมล / โทรศัพท์">${esc(R.headEn)}</textarea></label>
+    <label>หัวกระดาษหน้าแรก ภาษาไทย (บรรทัดแรกตัวหนา)<textarea data-rf="headTh" rows="5">${esc(R.headTh)}</textarea></label></div>
+   <div class="row" style="margin-top:10px"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-rf="cover" ${R.cover?"checked":""}> มีหน้าปก "รายงาน และ งบการเงิน"</label>
+    <button id="rptSaveFirm" type="button" class="sec" title="จำชื่อผู้สอบ เลขทะเบียน สำนักงาน จังหวัด หัวกระดาษ และโลโก้ ไว้ในเบราว์เซอร์นี้ ใช้กับงานใหม่อัตโนมัติ">จำข้อมูลสำนักงานไว้ในเครื่องนี้</button>
+    <button id="rptPrint" type="button">พิมพ์รายงาน / บันทึก PDF</button><button id="rptReset" type="button" class="sec">คืนข้อความมาตรฐาน</button><span id="rptPend"></span></div>
+   <p class="small">คลิกที่ข้อความในรายงานเพื่อแก้ไขได้ (เช่น เพิ่มวรรคเน้นข้อสังเกต) ถ้อยคำตามแบบฟอร์มรายงานแบบไม่มีเงื่อนไข สำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ · ตอนสั่งพิมพ์ให้ตั้งขอบกระดาษเป็น "ค่าเริ่มต้น" และปิด "ส่วนหัวและส่วนท้าย"</p>`;
+  $("#rptSetup").querySelectorAll("[data-rf]").forEach(el=>el.addEventListener(el.type==="checkbox"?"change":"input",()=>{S.report[el.dataset.rf]=el.type==="checkbox"?el.checked:el.value;renderReportPages();}));
+  $("#rptLogo").onchange=e=>{const fl=e.target.files[0];if(!fl)return;if(fl.size>1024*1024){banner("ไฟล์โลโก้ใหญ่เกิน 1 MB","bad");return;}const rd=new FileReader();rd.onload=()=>{S.report.logo=rd.result;renderReport();};rd.readAsDataURL(fl);};
+  if($("#rptLogoDel"))$("#rptLogoDel").onclick=()=>{S.report.logo="";renderReport();};
+  $("#rptSaveFirm").onclick=()=>{const o={};for(const k of ["auditor","cpa","firm","city","headEn","headTh","logo"])o[k]=S.report[k]||"";try{localStorage.setItem("auditProject.firm",JSON.stringify(o));banner("จำข้อมูลสำนักงานแล้ว งานใหม่จะเติมให้อัตโนมัติ");}catch(e){banner("บันทึกในเครื่องไม่ได้: "+esc(e.message),"bad");}};
+  $("#rptPrint").onclick=()=>printView("#v-report");
+  $("#rptReset").onclick=()=>{if(Object.keys(S.reportText).length&&!confirm("คืนข้อความมาตรฐานทั้งหมดในรายงาน? ข้อความที่แก้ไว้จะหาย"))return;S.reportText={};renderReportPages();};
+  renderReportPages();
+}
 
 /* ---------------- print ---------------- */
 function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
-$("#btnPrintFS").onclick=()=>printView("#v-fs");$("#btnPrintNotes").onclick=()=>printView("#v-notes");
+$("#btnPrintFS").onclick=()=>printView("#v-fs");
+$("#btnXlsxFS").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้า TB ก่อน","warn");return;}
+  try{const u8=buildFSWorkbook();const nm=(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-");download(`งบการเงิน-${nm}-${yLabel("cur")}.xlsx`,u8,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}
+  catch(e){banner("สร้างไฟล์ Excel ไม่ได้: "+esc(e.message),"bad",0);}};$("#btnPrintNotes").onclick=()=>printView("#v-notes");
 
 /* ---------------- render ---------------- */
 function render(){renderCompany();renderUnmapped();
-  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="plan")renderPlan();if(curTab==="samp")renderSamp();}
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(curTab==="plan")renderPlan();if(curTab==="samp")renderSamp();}
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
 window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render,
-  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,get gl(){return GL;}};
+  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,buildFSWorkbook,reportDefaults,get gl(){return GL;}};
 </script>
 </body>
 </html>
