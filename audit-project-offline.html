@@ -631,17 +631,96 @@ function renderUnmapped(){
 }
 
 /* ---------------- TB view ---------------- */
+// ตาราง TB: ค้นหา/กรอง, เปลี่ยนรายการในงบรายบัญชี, ปรับปรุงแยก Dr/Cr, เพิ่ม/แก้บัญชี, ส่งออก Excel, กระทบยอดกับ GL รายบัญชี
+let tbQuery="",tbFilter="all";
+function adjDrCr(y){const m={};for(const e of S.adj){if(e.year!==y)continue;for(const l of e.lines){if(!l.code)continue;const o=m[l.code]||(m[l.code]={dr:0,cr:0});o.dr+=num(l.dr);o.cr+=num(l.cr);}}return m;}
+// GL รวมยอดยกมา ต้องเท่ายอด TB ปีนี้ก่อนปรับปรุง (เฉพาะบัญชีที่มีรายการใน GL)
+function glRecon(){if(!GL)return null;const g={};for(const r of GL.rows)g[r.code]=r2((g[r.code]||0)+r.amt);
+  const rows=S.tb.accounts.map(a=>({a,gl:g[a.code],diff:g[a.code]==null?null:r2(g[a.code]-a.cur)}));
+  return{by:Object.fromEntries(rows.map(x=>[x.a.code,x])),withGl:rows.filter(x=>x.gl!=null),bad:rows.filter(x=>x.diff!=null&&Math.abs(x.diff)>0.005),noGl:rows.filter(x=>x.gl==null&&Math.abs(x.a.cur)>0.005),notInTb:glNotInTb(),notInTbBad:glNotInTb().filter(o=>Math.abs(o.sum)>0.005)};}
+function tbRowsFiltered(){const q=tbQuery.trim().toLowerCase(),aa=adjByAcct("cur"),ap=adjByAcct("py"),R=glRecon();
+  return S.tb.accounts.filter(a=>{if(q&&!(`${a.code} ${a.name} ${S.mapping[a.code]||""}`.toLowerCase().includes(q)))return false;
+    if(tbFilter==="unmapped")return!S.mapping[a.code];if(tbFilter==="adj")return Math.abs(aa[a.code]||0)>0.004||Math.abs(ap[a.code]||0)>0.004;
+    if(tbFilter==="gl")return R&&R.by[a.code]&&R.by[a.code].diff!=null&&Math.abs(R.by[a.code].diff)>0.005;return true;});}
 function renderTB(){
   if(!S.tb.accounts.length){$("#tbChecks").innerHTML='<p class="small">ยังไม่ได้นำเข้า TB</p>';$("#tbTable").innerHTML="";return;}
-  setTimeout(()=>$("#tbTable").querySelectorAll("select[data-tbmap]").forEach(s=>s.onchange=()=>{const c=s.dataset.tbmap;if(s.value)S.mapping[c]=s.value;else delete S.mapping[c];render();}),0);
-  const aa=adjByAcct("cur"),ap=adjByAcct("py");const C=compute();
+  const aa=adjByAcct("cur");
   const sc=r2(S.tb.accounts.reduce((t,a)=>t+a.cur,0)),sp=r2(S.tb.accounts.reduce((t,a)=>t+a.py,0));
   const sa=r2(S.tb.accounts.reduce((t,a)=>t+a.cur+(aa[a.code]||0),0));
-  const dups=(S.tb.dupCodes||[]);const un=S.tb.accounts.filter(a=>!S.mapping[a.code]).length;
-  const chk=(ok,t)=>`<div class="msg ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`;
-  $("#tbChecks").innerHTML=chk(Math.abs(sc)<=1,`ยอดรวม ${yLabel("cur")} ก่อนปรับปรุง = ${fmt(sc)}`)+chk(Math.abs(sa)<=1,`ยอดรวม ${yLabel("cur")} หลังปรับปรุง = ${fmt(sa)}`)+
-    chk(Math.abs(sp)<=1,`ยอดรวม ${yLabel("py")} = ${fmt(sp)}`)+chk(!dups.length,dups.length?`รหัสซ้ำ: ${dups.join(", ")}`:"รหัสบัญชีไม่ซ้ำ")+chk(!un,un?`ยังไม่มีรายการในงบ ${un} บัญชี`:"ทุกบัญชีมีรายการในงบ");
-  $("#tbTable").innerHTML=`<div class="scroll"><table><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>รายการในงบ</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ADJ ปีก่อน</th></tr></thead><tbody>${S.tb.accounts.map(a=>`<tr><td>${esc(a.code)}</td><td>${esc(a.name)}</td><td><select data-tbmap="${esc(a.code)}" style="max-width:260px"><option value="">—</option>${ALL_TARGETS.map(t=>`<option ${t===S.mapping[a.code]?"selected":""}>${esc(t)}</option>`).join("")}</select></td><td class="n">${fmt(a.cur)}</td><td class="n">${fmt(aa[a.code]||0)}</td><td class="n">${fmt(a.cur+(aa[a.code]||0))}</td><td class="n">${fmt(a.py)}</td><td class="n">${fmt(ap[a.code]||0)}</td></tr>`).join("")}</tbody></table></div>`;
+  const codes=S.tb.accounts.map(a=>a.code),dups=[...new Set(codes.filter((c,i)=>codes.indexOf(c)!==i))];const un=S.tb.accounts.filter(a=>!S.mapping[a.code]).length;
+  const R=glRecon();
+  const bd=(ok,t,title="")=>`<span class="badge" title="${esc(title)}" style="background:${ok?"#e3f4ea":"#fde4e4"};color:${ok?"var(--ok)":"var(--bad)"}">${ok?"✓":"✗"} ${t}</span>`;
+  $("#tbChecks").innerHTML=`<div class="row" style="gap:6px;margin-bottom:8px">
+    ${bd(Math.abs(sc)<=1&&Math.abs(sa)<=1,`${esc(yLabel("cur"))} ${Math.abs(sc)<=1&&Math.abs(sa)<=1?"ดุล":"ไม่ดุล"}`,`ก่อนปรับปรุง ${fmt(sc)} · หลังปรับปรุง ${fmt(sa)}`)}
+    ${bd(Math.abs(sp)<=1,`${esc(yLabel("py"))} ${Math.abs(sp)<=1?"ดุล":"ไม่ดุล"}`,`ผลรวม ${fmt(sp)}`)}
+    ${bd(!un,un?`ยังไม่จับคู่ ${un} บัญชี`:"จับคู่ครบ")}
+    ${bd(!dups.length,dups.length?`รหัสซ้ำ ${dups.length}`:"รหัสไม่ซ้ำ",dups.join(", "))}
+    ${R?bd(!R.bad.length&&!R.notInTbBad.length,R.bad.length||R.notInTbBad.length?[R.bad.length?`GL ไม่ตรง TB ${R.bad.length} บัญชี`:"",R.notInTbBad.length?`รหัสใน GL ไม่มีใน TB ${R.notInTbBad.length} รหัส`:""].filter(Boolean).join(" · "):`GL ตรง TB ${R.withGl.length} บัญชี`):'<span class="badge">ยังไม่ได้นำเข้า GL</span>'}</div>
+   <div class="small">ยอดรวม ${esc(yLabel("cur"))}: ก่อนปรับปรุง ${fmt(sc)} · หลังปรับปรุง ${fmt(sa)} · ${esc(yLabel("py"))}: ${fmt(sp)}${dups.length?` · <span class="bad">รหัสซ้ำ: ${esc(dups.join(", "))}</span>`:""}</div>`;
+  const glCard=`<details id="tbGlBox" style="margin:10px 0"${R&&(R.bad.length||R.notInTbBad.length)?" open":""}><summary style="cursor:pointer;font-weight:600">กระทบยอด GL กับ TB ${R?`(${esc(GL.name)} · ${GL.rows.length.toLocaleString()} แถว)`:"(ยังไม่ได้นำเข้า GL)"}</summary>
+    <div class="row" style="margin:6px 0"><label>นำเข้า GL (.xlsx)<input id="tbFileGL" type="file" accept=".xlsx,.xls"></label><span class="small">หัวคอลัมน์: วันที่ | เลขที่เอกสาร | รหัสบัญชี | ชื่อบัญชี | รายละเอียด | Dr.(Cr.) · ผลรวม GL รวมยอดยกมา ต้องเท่ายอด TB ปีนี้ก่อนปรับปรุง</span></div>
+    ${R?`${R.bad.length?`<table><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">TB ก่อนปรับปรุง</th><th class="n">ผลรวม GL</th><th class="n">ผลต่าง (GL − TB)</th></tr>${R.bad.map(x=>`<tr><td>${esc(x.a.code)}</td><td>${esc(x.a.name)}</td><td class="n">${fmt(x.a.cur)}</td><td class="n">${fmt(x.gl)}</td><td class="n bad">${fmt(x.diff)}</td></tr>`).join("")}</table>`:`<p class="ok">✓ ทุกบัญชีที่มีใน GL (${R.withGl.length} บัญชี) ยอดตรงกับ TB</p>`}
+     ${R.notInTb.length?`<p class="${R.notInTbBad.length?"bad":"small"}" style="margin:6px 0 2px">รหัสใน GL ที่ไม่มีใน TB${R.notInTbBad.length?"":" (ผลรวมเป็นศูนย์ทุกรหัส เช่น บัญชีพัก ไม่กระทบยอด)"}</p><table><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">จำนวนแถว</th><th class="n">ผลรวม</th></tr>${R.notInTb.map(o=>`<tr><td>${esc(o.code)}</td><td>${esc(o.name)}</td><td class="n">${o.n}</td><td class="n">${fmt(o.sum)}</td></tr>`).join("")}</table>`:""}
+     ${R.noGl.length?`<p class="small">บัญชีใน TB ที่มียอดแต่ไม่มีใน GL ${R.noGl.length} บัญชี (GL อาจครอบคลุมไม่ทุกบัญชี): ${R.noGl.slice(0,12).map(x=>esc(x.a.code)).join(", ")}${R.noGl.length>12?" …":""}</p>`:""}`:""}</details>`;
+  $("#tbTable").innerHTML=`<div class="row noprint" style="gap:6px">
+     <input id="tbSearch" type="search" placeholder="ค้นหา รหัส / ชื่อบัญชี / รายการในงบ" value="${esc(tbQuery)}" style="min-width:260px">
+     <select id="tbFilter">${[["all","ทุกบัญชี"],["unmapped","ยังไม่จับคู่"],["adj","มีรายการปรับปรุง"],["gl","GL ไม่ตรง TB"]].map(([v,t])=>`<option value="${v}" ${tbFilter===v?"selected":""}>${t}</option>`).join("")}</select>
+     <button id="tbAdd" type="button">+ เพิ่มบัญชี</button><button id="tbXlsx" type="button" class="sec">ดาวน์โหลด TB (Excel)</button><span id="tbCount" class="small"></span></div>
+    ${glCard}
+    <div class="scroll" style="max-height:620px"><table id="tbGrid"><thead><tr><th>รหัส</th><th>ชื่อบัญชี</th><th>รายการในงบ</th><th class="n">${esc(yLabel("cur"))}<br>ก่อนปรับปรุง</th><th class="n">ปรับปรุง Dr</th><th class="n">ปรับปรุง Cr</th><th class="n">${esc(yLabel("cur"))}<br>หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}<br>หลังปรับปรุง</th>${R?'<th class="n">GL</th>':""}<th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>`;
+  renderTBRows();
+  $("#tbSearch").oninput=e=>{tbQuery=e.target.value;renderTBRows();};
+  $("#tbFilter").onchange=e=>{tbFilter=e.target.value;renderTBRows();};
+  $("#tbAdd").onclick=()=>tbEditDialog(null);
+  $("#tbXlsx").onclick=()=>{try{download(`TB-${(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-")}-${yLabel("cur")}.xlsx`,buildTBWorkbook(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}catch(e){banner("สร้างไฟล์ Excel ไม่ได้: "+esc(e.message),"bad",0);}};
+  $("#tbFileGL").onchange=async e=>{const f=e.target.files[0];if(!f)return;loadGLFile(await f.arrayBuffer(),f.name);renderTB();};
+}
+function renderTBRows(){
+  const aa=adjDrCr("cur"),ap=adjByAcct("py"),R=glRecon(),list=tbRowsFiltered();
+  const tot={b:0,dr:0,cr:0,a:0,p:0};
+  const body=list.map(a=>{const d=aa[a.code]||{dr:0,cr:0},adj=a.cur+d.dr-d.cr,pa=a.py+(ap[a.code]||0);tot.b+=a.cur;tot.dr+=d.dr;tot.cr+=d.cr;tot.a+=adj;tot.p+=pa;
+    const g=R&&R.by[a.code];const glc=R?(g.gl==null?'<td class="n small">—</td>':`<td class="n ${Math.abs(g.diff)>0.005?"bad":"ok"}" title="ผลรวม GL ${fmt(g.gl)}">${Math.abs(g.diff)>0.005?fmt(g.diff):"✓"}</td>`):"";
+    return`<tr${S.mapping[a.code]?"":' style="background:#fff8e1"'}><td>${esc(a.code)}${a.manual?' <span class="badge" title="เพิ่มเองในโปรแกรม">เพิ่มเอง</span>':""}</td><td>${esc(a.name)}</td><td><select data-tbmap="${esc(a.code)}" style="max-width:260px"><option value="">— ยังไม่จับคู่ —</option>${ALL_TARGETS.map(t=>`<option ${t===S.mapping[a.code]?"selected":""}>${esc(t)}</option>`).join("")}</select></td>
+      <td class="n">${fmt(a.cur)}</td><td class="n">${d.dr?fmt(d.dr):"-"}</td><td class="n">${d.cr?fmt(d.cr):"-"}</td><td class="n"><b>${fmt(adj)}</b></td><td class="n"${ap[a.code]?` title="ก่อนปรับปรุง ${fmt(a.py)} · ปรับปรุง ${fmt(ap[a.code])}"`:""}>${fmt(pa)}${ap[a.code]?"*":""}</td>${glc}<td><button class="sec" type="button" data-tbedit="${esc(a.code)}" style="padding:2px 8px">แก้</button></td></tr>`;}).join("");
+  const T=$("#tbGrid");T.tBodies[0].innerHTML=body||`<tr><td colspan="10" class="small">ไม่พบบัญชีที่ตรงกับการค้นหา</td></tr>`;
+  T.tFoot.innerHTML=`<tr style="font-weight:700;border-top:2px solid var(--line)"><td colspan="3">รวม ${list.length===S.tb.accounts.length?"":"(เฉพาะที่แสดง)"}</td><td class="n">${fmt(tot.b)}</td><td class="n">${fmt(tot.dr)}</td><td class="n">${fmt(tot.cr)}</td><td class="n">${fmt(tot.a)}</td><td class="n">${fmt(tot.p)}</td>${R?"<td></td>":""}<td></td></tr>`;
+  $("#tbCount").textContent=`แสดง ${list.length} จาก ${S.tb.accounts.length} บัญชี`;
+  T.querySelectorAll("select[data-tbmap]").forEach(s=>s.onchange=()=>{const c=s.dataset.tbmap;if(s.value)S.mapping[c]=s.value;else delete S.mapping[c];renderUnmapped();renderTB();});
+  T.querySelectorAll("[data-tbedit]").forEach(b=>b.onclick=()=>tbEditDialog(b.dataset.tbedit));
+}
+// เพิ่ม/แก้บัญชี: รหัสแก้ได้เฉพาะตอนเพิ่ม (รหัสผูกกับรายการปรับปรุงและ GL)
+function tbEditDialog(code){
+  const a=code!=null?S.tb.accounts.find(x=>x.code===code):null;let dl=$("#dlgTB");if(!dl){dl=document.createElement("dialog");dl.id="dlgTB";document.body.appendChild(dl);}
+  const used=a&&S.adj.some(e=>e.lines.some(l=>l.code===a.code));
+  dl.innerHTML=`<form method="dialog" id="tbForm"><h3 style="margin-top:0">${a?"แก้บัญชี":"เพิ่มบัญชี"}</h3>
+    <div class="grid2"><label>รหัสบัญชี<input name="code" required value="${esc(a?a.code:"")}" ${a?"readonly":""}></label><label>ชื่อบัญชี<input name="name" required value="${esc(a?a.name:"")}"></label>
+    <label>${esc(yLabel("cur"))} ก่อนปรับปรุง (เดบิต + / เครดิต −)<input name="cur" inputmode="decimal" value="${a?a.cur:0}"></label><label>${esc(yLabel("py"))} (เดบิต + / เครดิต −)<input name="py" inputmode="decimal" value="${a?a.py:0}"></label>
+    <label>รายการในงบ<select name="line"><option value="">— ยังไม่จับคู่ —</option>${ALL_TARGETS.map(t=>`<option ${a&&t===S.mapping[a.code]?"selected":""}>${esc(t)}</option>`).join("")}</select></label></div>
+    <p class="small">${a?"รหัสบัญชีแก้ไม่ได้ เพราะผูกกับรายการปรับปรุงและ GL ถ้ารหัสผิดให้ลบแล้วเพิ่มใหม่":"บัญชีที่เพิ่มเองจะมีป้าย \"เพิ่มเอง\" ในตาราง TB"} · หลังแก้ยอด TB ต้องยังดุล</p><div id="tbFormMsg"></div>
+    <div class="row" style="justify-content:flex-end"><button value="cancel" class="sec" formnovalidate>ยกเลิก</button>${a?`<button type="button" class="danger" id="tbDel" ${used?'disabled title="มีรายการปรับปรุงใช้บัญชีนี้อยู่"':""}>ลบบัญชี</button>`:""}<button value="ok" id="tbSave">บันทึก</button></div></form>`;
+  const F=$("#tbForm");
+  F.onsubmit=e=>{if(e.submitter&&e.submitter.value==="cancel")return;e.preventDefault();
+    const c=F.code.value.trim(),n=F.name.value.trim(),cur=r2(num(F.cur.value)),py=r2(num(F.py.value));
+    if(!c||!n){$("#tbFormMsg").innerHTML='<div class="msg bad">กรอกรหัสและชื่อบัญชี</div>';return;}
+    if(!a&&S.tb.accounts.some(x=>x.code===c)){$("#tbFormMsg").innerHTML='<div class="msg bad">รหัสนี้มีอยู่แล้ว</div>';return;}
+    if(a){a.name=n;a.cur=cur;a.py=py;}else{S.tb.accounts.push({code:c,name:n,cur,py,manual:true});S.tb.accounts.sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));}
+    if(F.line.value)S.mapping[c]=F.line.value;else delete S.mapping[c];
+    dl.close();banner(a?`แก้บัญชี ${esc(c)} แล้ว`:`เพิ่มบัญชี ${esc(c)} แล้ว`);render();};
+  if($("#tbDel"))$("#tbDel").onclick=()=>{if(!confirm(`ลบบัญชี ${a.code} ${a.name} ออกจาก TB?`))return;S.tb.accounts=S.tb.accounts.filter(x=>x!==a);delete S.mapping[a.code];dl.close();banner(`ลบบัญชี ${esc(a.code)} แล้ว`);render();};
+  dl.showModal();
+}
+// TB หลังปรับปรุงเป็น Excel: ยอดหลังปรับปรุงและผลรวมเป็นสูตร
+function buildTBWorkbook(){
+  const aa=adjDrCr("cur"),ap=adjDrCr("py"),yc=yLabel("cur"),yp=yLabel("py");
+  const H=["รหัสบัญชี","ชื่อบัญชี","รายการในงบ",`${yc} ก่อนปรับปรุง`,`${yc} ปรับปรุง Dr`,`${yc} ปรับปรุง Cr`,`${yc} หลังปรับปรุง`,`${yp} ก่อนปรับปรุง`,`${yp} ปรับปรุง Dr`,`${yp} ปรับปรุง Cr`,`${yp} หลังปรับปรุง`];
+  const aoa=[[S.company.name||"",""],["งบทดลองหลังปรับปรุง (เดบิต + / เครดิต −)"],[],H];const r0=aoa.length+1;
+  S.tb.accounts.forEach((a,i)=>{const r=r0+i,d=aa[a.code]||{dr:0,cr:0},p=ap[a.code]||{dr:0,cr:0};
+    aoa.push([a.code,a.name,S.mapping[a.code]||"(ยังไม่จับคู่)",r2(a.cur),r2(d.dr),r2(d.cr),{f:`D${r}+E${r}-F${r}`,v:r2(a.cur+d.dr-d.cr)},r2(a.py),r2(p.dr),r2(p.cr),{f:`H${r}+I${r}-J${r}`,v:r2(a.py+p.dr-p.cr)}]);});
+  const r1=r0+S.tb.accounts.length-1;
+  aoa.push(["","รวม (ต้องเป็นศูนย์)","",..."DEFGHIJK".split("").map(c=>({f:`ROUND(SUM(${c}${r0}:${c}${r1}),2)`}))]);
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:12},{wch:40},{wch:42},...Array(8).fill({wch:16})];ws["!freeze"]={xSplit:0,ySplit:4};
+  for(const k of Object.keys(ws))if(k[0]!=="!"&&/^[D-K]\d+$/.test(k)&&+k.slice(1)>=r0)ws[k].z="#,##0.00;(#,##0.00);\"-\"";
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"TB");return XLSX.write(wb,{type:"array",bookType:"xlsx"});
 }
 
 /* ---------------- ADJ ---------------- */
@@ -1352,7 +1431,7 @@ showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
 window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render,
-  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,buildFSWorkbook,reportDefaults,get gl(){return GL;}};
+  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,buildFSWorkbook,reportDefaults,buildTBWorkbook,glRecon,get gl(){return GL;}};
 </script>
 </body>
 </html>
