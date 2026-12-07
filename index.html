@@ -102,6 +102,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   <h1>Audit Project</h1>
   <span id="hdrCo" class="small" style="color:#dfe7f0"></span>
   <span class="sp"></span>
+  <button id="btnNew" title="ล้างงานที่เปิดอยู่แล้วเริ่มงานใหม่">เริ่มงานใหม่</button>
   <button id="btnSave" title="บันทึกงานเป็นไฟล์ .json">บันทึกงาน (.json)</button>
   <label class="btn">เปิดงาน (.json)<input id="fileJson" type="file" accept=".json,application/json" hidden></label>
 </header>
@@ -159,6 +160,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 </section>
 <!-- Planning -->
 <section class="view" id="v-plan"><div id="planBody"></div></section>
+<section class="view" id="v-planprint"><div id="planPrintBody"></div></section>
 <!-- Sampling -->
 <section class="view" id="v-samp"><div id="sampBody"></div></section>
 </main>
@@ -218,7 +220,7 @@ const CF = {"95":3.0,"90":2.3,"80":1.6};
 let S = newState();
 let tbWB = null, tbFileName = "", GL = null;
 function newState(){return{app:APP_ID,version:APP_VER,company:{name:"",yearEnd:"",address:"",business:""},
-  tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},notesText:{},
+  tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},leadNotes:{},notesText:{},
   planning:{benchmark:"",pct:"",pmPct:75,cttPct:5,reason:"",saved:false,manualSig:{},sigReason:{},romm:{},irReason:{}},
   sampling:{}};}
 
@@ -235,6 +237,7 @@ function hlPending(text){return esc(text).replace(/\[รอข้อมูล[^\
 function banner(html,cls="ok",ms=6000){const b=$("#banner");b.innerHTML=`<div class="msg ${cls}" style="margin:0 16px">${html}</div>`;if(ms)setTimeout(()=>{if(b.innerHTML.includes(html.slice(0,20)))b.innerHTML=""},ms);}
 function hashSeed(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}return()=>{h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return(h^=h>>>16)>>>0;};}
 function rng(seed){let a=hashSeed(String(seed))();return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return(h>>>0).toString(16).padStart(8,"0");}
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 
 /* ---------------- tabs ---------------- */
@@ -382,10 +385,16 @@ function renderTB(){
 function renderAdj(){
   $("#rjeDrafts").innerHTML=S.rjeDrafts.length?`<table><tr><th>รหัส</th><th>ปี</th><th>รายการ</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>${S.rjeDrafts.map((d,i)=>{const dr=d.lines.reduce((t,l)=>t+num(l.dr),0),cr=d.lines.reduce((t,l)=>t+num(l.cr),0);const ok=Math.abs(dr-cr)<0.005;
     return`<tr><td>${esc(d.code)}</td><td>${esc(yLabel(d.year))}</td><td>${d.lines.map(l=>`${esc(l.line)}: ${l.dr?"Dr "+fmt(l.dr):"Cr "+fmt(l.cr)}`).join("<br>")}</td><td class="n">${fmt(dr)}</td><td class="n">${fmt(cr)}</td><td>${ok?`<button data-acc="${i}">รับ</button>`:'<span class="bad">ไม่ดุล รับไม่ได้</span>'} <button class="danger" data-rej="${i}">ทิ้ง</button></td></tr>`;}).join("")}</table>`:'<p class="small">ไม่มีร่าง RJE (แถวใน Mapping ที่รหัสไม่มีใน TB จะกลายเป็นร่าง RJE)</p>';
-  $("#rjeDrafts").querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{const d=S.rjeDrafts.splice(+b.dataset.acc,1)[0];S.adj.push({id:Date.now()+Math.random(),no:d.code,type:"RJE",year:d.year,desc:d.desc||("จัดประเภทใหม่ "+d.code),lines:d.lines});render();});
+  const draftOk=d=>Math.abs(d.lines.reduce((t,l)=>t+num(l.dr)-num(l.cr),0))<0.005;
+  const accept=d=>S.adj.push({id:Date.now()+Math.random(),no:d.code,type:"RJE",year:d.year,desc:d.desc||("จัดประเภทใหม่ "+d.code),lines:JSON.parse(JSON.stringify(d.lines)),fromDraft:JSON.parse(JSON.stringify(d))});
+  const nOk=S.rjeDrafts.filter(draftOk).length;
+  if(nOk>1)$("#rjeDrafts").insertAdjacentHTML("afterbegin",`<div class="row noprint" style="margin-bottom:8px"><button id="btnAccAll">รับร่างที่ดุลทั้งหมด (${nOk})</button></div>`);
+  if($("#btnAccAll"))$("#btnAccAll").onclick=()=>{S.rjeDrafts.filter(draftOk).forEach(accept);S.rjeDrafts=S.rjeDrafts.filter(d=>!draftOk(d));render();};
+  $("#rjeDrafts").querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{const d=S.rjeDrafts.splice(+b.dataset.acc,1)[0];accept(d);render();});
   $("#rjeDrafts").querySelectorAll("[data-rej]").forEach(b=>b.onclick=()=>{S.rjeDrafts.splice(+b.dataset.rej,1);render();});
   const am=accMap();
-  $("#adjList").innerHTML=S.adj.length?`<table><tr><th>เลขที่</th><th>ประเภท</th><th>ปี</th><th>คำอธิบาย</th><th>บรรทัด</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>${S.adj.map((e,i)=>`<tr><td>${esc(e.no)}</td><td>${e.type}</td><td>${esc(yLabel(e.year))}</td><td>${esc(e.desc)}</td><td>${e.lines.map(l=>l.code?`${esc(l.code)} ${esc(am[l.code]?.name||"")}`:`[รายการในงบ] ${esc(l.line)}`).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.dr)).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.cr)).join("<br>")}</td><td class="noprint"><button class="sec" data-ed="${i}">แก้</button> <button class="danger" data-del="${i}">ลบ</button></td></tr>`).join("")}</table>`:'<p class="small">ยังไม่มีรายการ</p>';
+  $("#adjList").innerHTML=S.adj.length?`<table><tr><th>เลขที่</th><th>ประเภท</th><th>ปี</th><th>คำอธิบาย</th><th>บรรทัด</th><th class="n">เดบิต</th><th class="n">เครดิต</th><th></th></tr>${S.adj.map((e,i)=>`<tr><td>${esc(e.no)}</td><td>${e.type}</td><td>${esc(yLabel(e.year))}</td><td>${esc(e.desc)}</td><td>${e.lines.map(l=>l.code?`${esc(l.code)} ${esc(am[l.code]?.name||"")}`:`[รายการในงบ] ${esc(l.line)}`).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.dr)).join("<br>")}</td><td class="n">${e.lines.map(l=>fmt(l.cr)).join("<br>")}</td><td class="noprint"><button class="sec" data-ed="${i}">แก้</button> ${e.fromDraft?`<button class="sec" data-wd="${i}" title="ย้ายกลับไปเป็นร่าง RJE">ถอน</button> `:""}<button class="danger" data-del="${i}">ลบ</button></td></tr>`).join("")}</table>`:'<p class="small">ยังไม่มีรายการ</p>';
+  $("#adjList").querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{const e=S.adj.splice(+b.dataset.wd,1)[0];S.rjeDrafts.push(e.fromDraft);render();banner("ถอนรายการกลับเป็นร่าง RJE แล้ว (ยังไม่รวมในยอด)");});
   $("#adjList").querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>openAdj(+b.dataset.ed));
   $("#adjList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.adj.splice(+b.dataset.del,1);render();});
 }
@@ -441,8 +450,20 @@ function renderLead(focus){
    <label>สถานะ<select id="leadSt"><option ${st==="ยังไม่ตรวจ"?"selected":""}>ยังไม่ตรวจ</option><option ${st==="ตรวจแล้ว"?"selected":""}>ตรวจแล้ว</option></select></label></div>
    <table><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">ผลต่าง</th><th class="n">%</th></tr>${rows}${extra}
    <tr style="font-weight:700"><td></td><td>รวม (Dr+ / Cr−)</td><td class="n">${fmt(tb)}</td><td class="n">${fmt(ad)}</td><td class="n">${fmt(af)}</td><td class="n">${fmt(pv)}</td><td class="n">${fmt(af-pv)}</td><td class="n">${pv?(((af-pv)/Math.abs(pv))*100).toFixed(1)+"%":"-"}</td></tr></table>
-   ${cur===NET_LINE?`<p class="small">ยอดสุทธิ ${fmt(af)}: ถ้าเป็นกำไร (ยอดเครดิต) แสดงในรายได้อื่น ถ้าเป็นขาดทุน (ยอดเดบิต) แสดงในค่าใช้จ่ายในการบริหาร</p>`:""}`;
-  $("#leadSt").onchange=()=>{S.status[cur]=$("#leadSt").value;};
+   ${cur===NET_LINE?`<p class="small">ยอดสุทธิ ${fmt(af)}: ถ้าเป็นกำไร (ยอดเครดิต) แสดงในรายได้อื่น ถ้าเป็นขาดทุน (ยอดเดบิต) แสดงในค่าใช้จ่ายในการบริหาร</p>`:""}
+   <label class="small" style="display:block;margin-top:10px">บันทึกผู้ตรวจ (สิ่งที่ตรวจ ผลที่พบ อ้างอิงกระดาษทำการ)<textarea id="leadNote" rows="3" style="width:100%">${esc((S.leadNotes||{})[cur]||"")}</textarea></label>
+   <h3 style="font-size:14px;margin:16px 0 6px">ภาพรวมทุกรายการในงบ</h3>${leadOverview(C)}`;
+  $("#leadSt").onchange=()=>{S.status[cur]=$("#leadSt").value;renderLead(cur);};
+  $("#leadNote").oninput=()=>{S.leadNotes=S.leadNotes||{};S.leadNotes[cur]=$("#leadNote").value;};
+  $("#leadBody").querySelectorAll("[data-lo]").forEach(a=>a.onclick=()=>renderLead(a.dataset.lo));
+}
+function leadOverview(C){
+  const used=ALL_TARGETS.filter(t=>lineAccounts(t).length||C.adjL.cur[t]||C.adjL.py[t]);
+  if(!used.length)return'<p class="small">ยังไม่มีรายการ</p>';
+  const done=used.filter(t=>S.status[t]==="ตรวจแล้ว").length;
+  return`<p class="small">ตรวจแล้ว ${done} จาก ${used.length} รายการ</p><div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ก่อนปรับปรุง</th><th class="n">ADJ</th><th class="n">หลังปรับปรุง</th><th class="n">${esc(yLabel("py"))}</th><th class="n">% เปลี่ยนแปลง</th><th>สถานะ</th><th>บันทึกผู้ตรวจ</th></tr></thead><tbody>${used.map(t=>{
+    const b=C.before.cur[t]||0,a=C.adjL.cur[t]||0,f=b+a,p=(C.before.py[t]||0)+(C.adjL.py[t]||0),st=S.status[t]||"ยังไม่ตรวจ";
+    return`<tr><td><a class="nref" data-lo="${esc(t)}">${esc(t)}</a></td><td class="n">${fmt(b)}</td><td class="n">${fmt(a)}</td><td class="n">${fmt(f)}</td><td class="n">${fmt(p)}</td><td class="n">${p?(((f-p)/Math.abs(p))*100).toFixed(1)+"%":"-"}</td><td class="${st==="ตรวจแล้ว"?"ok":"warn"}">${st}</td><td>${(S.leadNotes||{})[t]?"✓":""}</td></tr>`;}).join("")}</tbody></table></div>`;
 }
 function openLead(name){showTab("lead");renderLead(name);}
 
@@ -552,15 +573,47 @@ function materiality(){const P=S.planning,B=benchmarks();const base=P.benchmark?
 function lineSig(name,pm){const C=compute();const v=Math.abs(shown(name,C.lines.cur[name]||0));const auto=pm!=null&&v>pm;const man=!!S.planning.manualSig[name];return{v,auto,man,sig:auto||man};}
 function rommOf(name){const R=S.planning.romm[name]||{};const out={};for(const a of ASSERTIONS){const r=R[a]||{};const ir=r.ir||(isRevenue(name)?"สูง":""),cr=r.cr||"";const lv=(ir&&cr)?LEVELS[Math.max(LEVELS.indexOf(ir),LEVELS.indexOf(cr))]:"";out[a]={ir,cr,romm:lv,method:r.method||(lv?METHODS[lv]:"")};}return out;}
 function isRevenue(n){return CAT[n]==="รายได้";}
+const PLAN_KEYS=["benchmark","pct","pmPct","cttPct","reason"];
+function planSnap(){const P=S.planning,o={};for(const k of PLAN_KEYS)o[k]=k==="reason"?String(P[k]||"").trim():String(P[k]??"");o.base=r2(benchmarks()[P.benchmark]??0);return o;}
+// none = ยังไม่บันทึก · saved = บันทึกแล้วและค่ายังตรง · changed = มีการแก้ค่า/ยอด TB เปลี่ยนหลังบันทึก
+function planStatus(){const P=S.planning;if(!P.saved)return"none";if(P.saved===true)return"saved";const now=planSnap();return[...PLAN_KEYS,"base"].every(k=>P.saved[k]===now[k])?"saved":"changed";}
+function planStatusBadge(){const st=planStatus(),P=S.planning;return st==="saved"?`<span class="ok">บันทึกแล้ว${P.saved.at?" "+esc(new Date(P.saved.at).toLocaleString("th-TH")):""}</span>`:st==="changed"?'<span class="warn">มีการเปลี่ยนแปลงหลังบันทึก ต้องบันทึกใหม่</span>':'<span class="bad">ยังไม่บันทึก</span>';}
+function planSigs(M){return LINE_NAMES.filter(n=>n!==RE_LINE).filter(n=>lineSig(n,M.pm).sig);}
+function planIssues(){
+  const P=S.planning,M=materiality(),B=benchmarks(),out=[];
+  if(!S.tb.accounts.length){out.push("ยังไม่ได้นำเข้า TB");return out;}
+  if(S.rjeDrafts.length)out.push(`มีร่าง RJE ที่ยังไม่รับ ${S.rjeDrafts.length} รายการ ยอดที่ใช้วางแผนยังไม่รวมรายการเหล่านี้`);
+  if(!P.benchmark)out.push("ยังไม่ได้เลือก Benchmark");else if((B[P.benchmark]||0)<=0)out.push(`Benchmark "${P.benchmark}" ติดลบหรือเป็นศูนย์ (${fmt(B[P.benchmark])}) โปรแกรมใช้ค่าสัมบูรณ์ ควรพิจารณาว่าเหมาะสมหรือไม่`);
+  const pctOk=v=>String(v??"").trim()!==""&&num(v)>0&&num(v)<=100;
+  if(!pctOk(P.pct))out.push("% ของ Benchmark ยังไม่ได้กรอก หรือไม่อยู่ระหว่าง 0–100");
+  if(!pctOk(P.pmPct))out.push("PM % ของ OM ต้องมากกว่า 0 และไม่เกิน 100");
+  if(!pctOk(P.cttPct))out.push("CTT % ของ OM ต้องมากกว่า 0 และไม่เกิน 100");
+  if(!String(P.reason||"").trim())out.push("ยังไม่ได้กรอกเหตุผลที่เลือก Benchmark");
+  const st=planStatus();if(st==="none")out.push("Materiality ยังไม่บันทึก");if(st==="changed")out.push("Materiality เปลี่ยนหลังบันทึก (ค่าที่กรอกหรือยอด TB/ADJ เปลี่ยน) ต้องบันทึกใหม่");
+  for(const n of LINE_NAMES)if(P.manualSig[n]&&!String(P.sigReason[n]||"").trim())out.push(`${n}: กำหนดเป็น Significant แต่ไม่มีเหตุผลเชิงคุณภาพ`);
+  let miss=0;for(const n of planSigs(M)){const R=rommOf(n);for(const a of ASSERTIONS)if(!R[a].romm)miss++;
+    if(isRevenue(n)&&ASSERTIONS.some(a=>R[a].ir&&R[a].ir!=="สูง")&&!String(P.irReason[n]||"").trim())out.push(`${n}: ลดความเสี่ยงสืบเนื่องของรายได้โดยไม่มีเหตุผล`);}
+  if(miss)out.push(`ROMM ยังประเมินไม่ครบ ${miss} Assertion`);
+  return out;
+}
+function planSummaryHTML(){
+  const P=S.planning,M=materiality(),sigs=planSigs(M),iss=planIssues();
+  return`<p>สถานะ Materiality: ${planStatusBadge()}</p><p>Benchmark: <b>${esc(P.benchmark||"-")}</b> ${P.benchmark?fmt(benchmarks()[P.benchmark]):""} × ${esc(P.pct||"-")}% · OM <b>${M.om!=null?fmt(M.om):"-"}</b> · PM <b>${M.pm!=null?fmt(M.pm):"-"}</b> (${esc(P.pmPct)}%) · CTT <b>${M.ctt!=null?fmt(M.ctt):"-"}</b> (${esc(P.cttPct)}%)</p><p class="small">เหตุผลที่เลือก Benchmark: ${esc(P.reason||"-")}</p>
+   <table><tr><th>รายการ Significant</th><th class="n">ยอด</th><th>เกณฑ์</th>${ASSERTIONS.map(a=>`<th>${a}</th>`).join("")}</tr>${sigs.map(n=>{const R=rommOf(n),s=lineSig(n,M.pm);return`<tr><td>${esc(n)}</td><td class="n">${fmt(s.v)}</td><td class="small">${s.auto?"เกิน PM":"เชิงคุณภาพ: "+esc(P.sigReason[n]||"")}</td>${ASSERTIONS.map(a=>`<td>${R[a].romm||"-"} / ${esc(R[a].method||"-")}</td>`).join("")}</tr>`;}).join("")||'<tr><td colspan="7" class="small">ยังไม่มีรายการ Significant</td></tr>'}</table>
+   ${iss.length?`<h3 style="font-size:14px;margin:12px 0 4px">จุดที่ยังค้าง (${iss.length})</h3><ol class="small">${iss.map(i=>`<li>${esc(i)}</li>`).join("")}</ol>`:'<div class="msg ok">ครบทุกส่วน</div>'}`;
+}
+function printPlan(){if(!S.tb.accounts.length){banner("นำเข้า TB ก่อน","warn");return;}
+  $("#planPrintBody").innerHTML=`<div style="text-align:center;font-weight:700;line-height:1.6">${coName()}<br>สรุปการวางแผนงานสอบบัญชี<br>สำหรับปีสิ้นสุดวันที่ ${esc(thDate(S.company.yearEnd))}</div><hr>${planSummaryHTML()}`;printView("#v-planprint");}
 function renderPlan(){
   if(!S.tb.accounts.length){$("#planBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';return;}
   const P=S.planning,B=benchmarks(),M=materiality();
-  const bRows=Object.entries(B).map(([k,v])=>`<tr><td><label style="flex-direction:row;gap:6px;color:inherit"><input type="radio" name="bm" value="${esc(k)}" ${P.benchmark===k?"checked":""}> ${esc(k)}</label></td><td class="n">${fmt(v)}</td></tr>`).join("");
+  const bRows=Object.entries(B).map(([k,v])=>`<tr><td><label style="flex-direction:row;gap:6px;color:inherit"><input type="radio" name="bm" value="${esc(k)}" ${P.benchmark===k?"checked":""}> ${esc(k)}</label>${v<=0?' <span class="badge warn">ติดลบ/ศูนย์</span>':""}</td><td class="n">${fmt(v)}</td></tr>`).join("");
   let h=`<div class="card"><h2>1) Materiality (คำนวณจาก TB หลังปรับปรุง ปี ${esc(yLabel("cur"))})</h2>
    <div class="grid2"><div><table><tr><th>Benchmark (ผู้ใช้เลือก)</th><th class="n">ยอด</th></tr>${bRows}</table></div>
    <div><div class="row"><label>% ของ Benchmark<input id="pPct" value="${esc(P.pct)}" style="width:90px" placeholder="กรอกเอง"></label><label>PM % ของ OM<input id="pPm" value="${esc(P.pmPct)}" style="width:80px"></label><label>CTT % ของ OM<input id="pCtt" value="${esc(P.cttPct)}" style="width:80px"></label></div>
    <label style="margin-top:8px">เหตุผลที่เลือก Benchmark (บังคับ)<textarea id="pReason" rows="3" style="width:100%">${esc(P.reason)}</textarea></label>
-   <div class="row" style="margin-top:8px"><button id="pSave">บันทึก Materiality</button><span id="pSaveMsg">${P.saved?'<span class="ok">บันทึกแล้ว</span>':'<span class="warn">ยังไม่บันทึก</span>'}</span></div></div></div>
+   <div class="row" style="margin-top:8px"><button id="pSave">บันทึก Materiality</button><span id="pSaveMsg">${planStatusBadge()}</span></div></div></div>
+   ${P.benchmark&&(B[P.benchmark]||0)<=0?`<div class="msg warn">Benchmark ที่เลือกติดลบหรือเป็นศูนย์ (${fmt(B[P.benchmark])}) โปรแกรมคำนวณด้วยค่าสัมบูรณ์ ควรพิจารณาว่าเหมาะสมหรือไม่</div>`:""}
    <div class="grid2" style="margin-top:10px"><div class="kpi">OM<b id="kOM">${M.om!=null?fmt(M.om):"-"}</b></div><div class="kpi">PM<b id="kPM">${M.pm!=null?fmt(M.pm):"-"}</b></div><div class="kpi">CTT<b id="kCTT">${M.ctt!=null?fmt(M.ctt):"-"}</b></div></div></div>`;
   const items=[...LINES.map(l=>l.name)].filter(n=>n!==RE_LINE);
   h+=`<div class="card"><h2>2) Scoping (เทียบ PM)</h2><div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ยอด ${esc(yLabel("cur"))}</th><th>เกิน PM</th><th>Significant (กำหนดเอง)</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>${items.map(n=>{const s=lineSig(n,M.pm);
@@ -571,14 +624,14 @@ function renderPlan(){
      const sel=(f,v)=>`<select data-r="${esc(n)}" data-a="${a}" data-f="${f}"><option value="">—</option>${LEVELS.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("")}</select>`;
      return`<tr><td>${a}</td><td>${sel("ir",r.ir)}</td><td>${sel("cr",r.cr)}</td><td><b>${r.romm||"-"}</b></td><td><select data-r="${esc(n)}" data-a="${a}" data-f="method"><option value="">—</option>${METHOD_OPTS.map(x=>`<option ${x===r.method?"selected":""}>${x}</option>`).join("")}</select>${r.romm&&r.method!==METHODS[r.romm]?` <span class="small">(แนะนำ ${METHODS[r.romm]})</span>`:""}</td></tr>`;}).join("")}</table>
      ${rev?`<label class="small">เหตุผลที่ลดความเสี่ยงสืบเนื่องของรายได้ (ต้องกรอกก่อนลดจาก สูง)<input data-irr="${esc(n)}" value="${esc(P.irReason[n]||"")}" style="width:100%"></label>`:""}`;}).join(""):'<p class="small">ยังไม่มีรายการ Significant (เลือก Benchmark และกรอก % ก่อน)</p>'}</div>`;
-  h+=`<div class="card"><h2>4) สรุปการวางแผน</h2><p>Benchmark: <b>${esc(P.benchmark||"-")}</b> × ${esc(P.pct||"-")}% · OM ${M.om!=null?fmt(M.om):"-"} · PM ${M.pm!=null?fmt(M.pm):"-"} (${esc(P.pmPct)}%) · CTT ${M.ctt!=null?fmt(M.ctt):"-"} (${esc(P.cttPct)}%)</p><p class="small">เหตุผล: ${esc(P.reason||"-")}</p>
-   <table><tr><th>รายการ Significant</th><th class="n">ยอด</th>${ASSERTIONS.map(a=>`<th>${a}</th>`).join("")}</tr>${sigs.map(n=>{const R=rommOf(n);return`<tr><td>${esc(n)}</td><td class="n">${fmt(lineSig(n,M.pm).v)}</td>${ASSERTIONS.map(a=>`<td>${R[a].romm||"-"} / ${esc(R[a].method||"-")}</td>`).join("")}</tr>`;}).join("")}</table></div>`;
+  h+=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">4) สรุปการวางแผน</h2><button class="sec noprint" id="pPrint">พิมพ์สรุปการวางแผน / PDF</button></div>${planSummaryHTML()}</div>`;
   $("#planBody").innerHTML=h;
-  document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>{P.benchmark=r.value;P.saved=false;renderPlan();});
-  $("#pPct").onchange=()=>{P.pct=$("#pPct").value.trim();P.saved=false;renderPlan();};
+  $("#pPrint").onclick=printPlan;
+  document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>{P.benchmark=r.value;renderPlan();});
+  $("#pPct").onchange=()=>{P.pct=$("#pPct").value.trim();renderPlan();};
   $("#pPm").onchange=()=>{P.pmPct=num($("#pPm").value);renderPlan();};$("#pCtt").onchange=()=>{P.cttPct=num($("#pCtt").value);renderPlan();};
   $("#pReason").oninput=()=>{P.reason=$("#pReason").value;};
-  $("#pSave").onclick=()=>{if(!P.benchmark||P.pct===""){$("#pSaveMsg").innerHTML='<span class="bad">เลือก Benchmark และกรอก % ก่อน</span>';return;}if(!P.reason.trim()){$("#pSaveMsg").innerHTML='<span class="bad">ต้องกรอกเหตุผลที่เลือก Benchmark</span>';return;}P.saved=true;renderPlan();};
+  $("#pSave").onclick=()=>{if(!P.benchmark||P.pct===""){$("#pSaveMsg").innerHTML='<span class="bad">เลือก Benchmark และกรอก % ก่อน</span>';return;}if(!P.reason.trim()){$("#pSaveMsg").innerHTML='<span class="bad">ต้องกรอกเหตุผลที่เลือก Benchmark</span>';return;}P.saved=Object.assign(planSnap(),{at:new Date().toISOString(),om:M.om,pm:M.pm,ctt:M.ctt});renderPlan();};
   document.querySelectorAll("[data-sig]").forEach(c=>c.onchange=()=>{const n=c.dataset.sig;if(c.checked&&!(P.sigReason[n]||"").trim()){c.checked=false;banner("กรอกเหตุผลเชิงคุณภาพก่อนกำหนด Significant เอง","warn");return;}P.manualSig[n]=c.checked;renderPlan();});
   document.querySelectorAll("[data-sigr]").forEach(i=>i.oninput=()=>{P.sigReason[i.dataset.sigr]=i.value;});
   document.querySelectorAll("[data-irr]").forEach(i=>i.oninput=()=>{P.irReason[i.dataset.irr]=i.value;});
@@ -588,74 +641,126 @@ function renderPlan(){
 }
 
 /* ---------------- Sampling ---------------- */
+const SIDES={dr:"ด้านเดบิต (ยอดบวก)",cr:"ด้านเครดิต (ยอดลบ)",abs:"ทั้งสองด้าน (ค่าสัมบูรณ์)"};
 function glHeaderIdx(rows){return rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>/Dr\.?\s*\(Cr\.?\)/i.test(String(v))));}
 function loadGLFile(ab,name){const wb=XLSX.read(ab,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
   const hi=glHeaderIdx(rows);if(hi<0){banner("ไม่พบหัวคอลัมน์ รหัสบัญชี และ Dr.(Cr.) ในไฟล์ GL","bad");return;}
   const h=rows[hi].map(v=>String(v).trim());const ix=k=>h.findIndex(x=>x===k);const iD=ix("วันที่"),iN=ix("เลขที่เอกสาร"),iC=ix("รหัสบัญชี"),iA=ix("ชื่อบัญชี"),iR=ix("รายละเอียด"),iV=h.findIndex(x=>/Dr\.?\s*\(Cr\.?\)/i.test(x));
   const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[iC]??"").trim();if(!code)continue;const d=r[iD];
     out.push({row:i+1,date:d instanceof Date?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10):String(d),doc:String(r[iN]??""),code,name:String(r[iA]??""),desc:String(r[iR]??""),amt:r2(num(r[iV]))});}
-  GL={name,rows:out};banner(`นำเข้า GL แล้ว ${out.length} แถว (${esc(name)}) ใช้ในหน่วยความจำเท่านั้น`);renderSamp();}
+  GL={name,rows:out,importedAt:new Date().toISOString()};const nt=glNotInTb();
+  banner(`นำเข้า GL แล้ว ${out.length} แถว (${esc(name)}) · GL จะถูกเก็บไปกับไฟล์งาน .json เมื่อกดบันทึกงาน${nt.length?` · <b>มีรหัสใน GL ที่ไม่อยู่ใน TB ${nt.length} รหัส</b>`:""}`,nt.length?"warn":"ok");renderSamp();}
+function glNotInTb(){if(!GL)return[];const codes=new Set(S.tb.accounts.map(a=>a.code)),m={};
+  for(const r of GL.rows)if(!codes.has(r.code)){const o=m[r.code]||(m[r.code]={code:r.code,name:r.name,n:0,sum:0});o.n++;o.sum=r2(o.sum+r.amt);}return Object.values(m);}
+function defaultSide(line){const l=LINES.find(x=>x.name===line);return l&&l.nat==="C"?"cr":"dr";}
 function defaultMethodFor(line){const R=rommOf(line);const order=["MUS 95%","MUS 90%","MUS 80%","Random","Key items","Analytical"];let best="";for(const a of ASSERTIONS){const m=R[a].method;if(m&&(!best||order.indexOf(m)<order.indexOf(best)))best=m;}return best;}
-function sampState(line){S.sampling[line]=S.sampling[line]||{method:"",conf:"95",tm:"",seed:"",n:"",threshold:"",reconOK:false,reconReason:"",sample:[],audited:{},population:null};return S.sampling[line];}
-function population(line){const codes=new Set(lineAccounts(line).map(a=>a.code));const rows=(GL?GL.rows:[]).filter(r=>codes.has(r.code));
-  const opening=rows.filter(r=>r.desc.includes("ยอดยกมา")),items=rows.filter(r=>!r.desc.includes("ยอดยกมา")&&Math.abs(r.amt)>0);return{rows,opening,items};}
-function drawSample(line){const s=sampState(line);const Pp=population(line);const items=Pp.items;const tot=items.reduce((t,r)=>t+Math.abs(r.amt),0);const M=materiality();
+function sampState(line){S.sampling[line]=S.sampling[line]||{method:"",conf:"95",tm:"",seed:"",n:"",threshold:"",side:"",reconOK:false,reconReason:"",reconDiff:null,sample:[],audited:{},population:null};
+  const s=S.sampling[line];if(!s.side)s.side=defaultSide(line);return s;}
+// ประชากร = รายการ GL ของบัญชีที่จับคู่กับรายการในงบนี้ ไม่รวมยอดยกมา กรองตามด้านที่สุ่ม
+function population(line,side){
+  const accs=lineAccounts(line),codes=new Set(accs.map(a=>a.code));const rows=(GL?GL.rows:[]).filter(r=>codes.has(r.code));
+  const opening=rows.filter(r=>r.desc.includes("ยอดยกมา")),body=rows.filter(r=>!r.desc.includes("ยอดยกมา")&&Math.abs(r.amt)>0);
+  const inSide=r=>side==="dr"?r.amt>0:side==="cr"?r.amt<0:true;
+  const items=body.filter(inSide),opp=body.filter(r=>!inSide(r));
+  const glBy={};for(const r of rows)glBy[r.code]=r2((glBy[r.code]||0)+r.amt);
+  const rec=accs.map(a=>({code:a.code,name:a.name,tb:r2(a.cur),gl:r2(glBy[a.code]||0)})).map(x=>Object.assign(x,{diff:r2(x.gl-x.tb)}));
+  const glSum=r2(rec.reduce((t,x)=>t+x.gl,0)),tbSum=r2(rec.reduce((t,x)=>t+x.tb,0));
+  const total=r2(items.reduce((t,r)=>t+Math.abs(r.amt),0));
+  const fp=fnv(line+"|"+side+"|"+items.map(r=>`${r.row}|${r.code}|${r.doc}|${r.amt}`).join(";"));
+  return{rows,opening,items,opp,rec,glSum,tbSum,diff:r2(glSum-tbSum),total,fp};}
+function sampParams(s){return{method:s.method,side:s.side,tm:String(s.tm??""),seed:String(s.seed??""),n:String(s.n??""),threshold:String(s.threshold??"")};}
+function sampStale(line){const s=sampState(line);if(!s.sample.length)return[];const w=[];
+  if(GL&&s.population&&s.population.fp&&s.population.fp!==population(line,s.population.side||s.side).fp)w.push("ข้อมูลประชากรเปลี่ยนหลังสุ่ม (นำเข้า GL ใหม่ หรือเปลี่ยนการจับคู่บัญชี) ต้องสุ่มใหม่");
+  if(s.params){const now=sampParams(s),m=s.params.method;const keys=["method","side","seed"].concat(m==="Key items"?["threshold"]:m==="Random"?["n","tm"]:["tm"]);
+    if(keys.some(k=>s.params[k]!==now[k]))w.push("พารามิเตอร์การสุ่มเปลี่ยนหลังสุ่ม ตัวอย่างด้านล่างยังเป็นชุดเดิม ต้องกดสุ่มใหม่ถ้าจะใช้ค่าใหม่");}
+  return w;}
+function reconOk(s,Pp){return!Pp.diff||(s.reconOK&&s.reconDiff===Pp.diff);}
+function drawSample(line){const s=sampState(line);const Pp=population(line,s.side);if(!GL)throw new Error("ยังไม่ได้นำเข้า GL");
+  if(!reconOk(s,Pp))throw new Error("ผลรวม GL ไม่เท่ายอด TB ก่อนปรับปรุง ต้องยืนยันพร้อมเหตุผลก่อนสุ่ม");
+  const items=Pp.items,tot=Pp.total;if(!items.length)throw new Error("ไม่มีรายการในประชากรให้สุ่ม (ลองเปลี่ยนด้านที่สุ่ม)");const M=materiality();
   let sel=[],info={};const m=s.method;
   if(m.startsWith("MUS")){const conf=m.match(/\d+/)[0];s.conf=conf;const tm=num(s.tm)||M.pm;if(!tm)throw new Error("ต้องมี TM (PM จากแท็บวางแผน หรือกรอกเอง)");if(!String(s.seed).trim())throw new Error("กรอก seed");
-    const n=Math.ceil(tot*CF[conf]/tm);const iv=tot/n;const R=rng(s.seed);const start=R()*iv;let cum=0,k=0;const pts=[];for(let j=0;j<n;j++)pts.push(start+j*iv);
+    const n=Math.ceil(tot*CF[conf]/tm-1e-9);const iv=tot/n;const R=rng(s.seed);const start=R()*iv;let cum=0,k=0;const pts=[];for(let j=0;j<n;j++)pts.push(start+j*iv);
     for(const r of items){const a=Math.abs(r.amt);const lo=cum,hi=cum+a;let hits=0;while(k<pts.length&&pts[k]<hi){if(pts[k]>=lo)hits++;k++;}cum=hi;if(hits||a>=iv)sel.push(Object.assign({},r,{key:a>=iv,hits}));}
     info={tot,n,iv,tm,cf:CF[conf],start,selected:sel.length,multi:sel.filter(x=>x.hits>1).length};}
-  else if(m==="Random"){const n=Math.floor(num(s.n));if(!n||n<1)throw new Error("กรอกจำนวนตัวอย่าง n");if(!String(s.seed).trim())throw new Error("กรอก seed");const R=rng(s.seed);const idx=items.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
-    sel=idx.slice(0,Math.min(n,idx.length)).sort((a,b)=>a-b).map(i=>Object.assign({},items[i],{key:false}));info={tot,n,selected:sel.length};}
+  else if(m==="Random"){const n=Math.floor(num(s.n));if(!n||n<1)throw new Error("กรอกจำนวนตัวอย่าง n");if(n>items.length)throw new Error(`n (${n}) มากกว่าจำนวนรายการในประชากร (${items.length})`);if(!String(s.seed).trim())throw new Error("กรอก seed");const R=rng(s.seed);const idx=items.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+    sel=idx.slice(0,n).sort((a,b)=>a-b).map(i=>Object.assign({},items[i],{key:false}));info={tot,n,selected:sel.length};}
   else if(m==="Key items"){const T=num(s.threshold);if(!T)throw new Error("กรอกค่าขั้นต่ำของ Key item");sel=items.filter(r=>Math.abs(r.amt)>=T).map(r=>Object.assign({},r,{key:true}));const cov=sel.reduce((t,r)=>t+Math.abs(r.amt),0);info={tot,threshold:T,selected:sel.length,untested:tot-cov,pm:M.pm};}
   else throw new Error("เลือกวิธีสุ่ม (MUS / Random / Key items)");
-  s.sample=sel.map(r=>({row:r.row,date:r.date,doc:r.doc,code:r.code,desc:r.desc,amt:r.amt,key:!!r.key,hits:r.hits||1}));s.info=info;s.audited={};
-  s.population={count:items.length,total:tot,opening:Pp.opening.length,source:GL?GL.name:""};}
-function evaluate(line){const s=sampState(line);if(!s.sample.length)return null;const filled=s.sample.every(x=>s.audited[x.row]!==undefined&&s.audited[x.row]!=="");if(!filled)return{done:false,left:s.sample.filter(x=>s.audited[x.row]===undefined||s.audited[x.row]==="").length};
-  const tm=num(s.tm)||materiality().pm||0;let proj=0;const I=s.info||{};
-  if(s.method.startsWith("MUS")){for(const x of s.sample){const d=x.amt-num(s.audited[x.row]);if(x.key)proj+=d;else proj+=(d/x.amt)*I.iv;}}
-  else if(s.method==="Random"){const sb=s.sample.reduce((t,x)=>t+Math.abs(x.amt),0),sd=s.sample.reduce((t,x)=>t+(x.amt-num(s.audited[x.row])),0);proj=sb?sd/sb*I.tot:0;}
-  else{proj=s.sample.reduce((t,x)=>t+(x.amt-num(s.audited[x.row])),0);}
-  return{done:true,proj,tm,over:Math.abs(proj)>tm};}
+  s.sample=sel.map(r=>({row:r.row,date:r.date,doc:r.doc,code:r.code,name:r.name,desc:r.desc,amt:r.amt,v:r2(Math.abs(r.amt)),key:!!r.key,hits:r.hits||1}));s.info=info;s.audited={};
+  s.params=sampParams(s);s.drawnAt=new Date().toISOString();
+  s.population={count:items.length,total:tot,opening:Pp.opening.length,source:GL?GL.name:"",fp:Pp.fp,side:s.side};}
+const bookV=x=>x.v??Math.abs(x.amt);
+// ยอดที่ตรวจได้กรอกเป็นจำนวนบวก เทียบกับยอดตามบัญชี (ค่าสัมบูรณ์)
+function evaluate(line){const s=sampState(line);if(!s.sample.length)return null;const left=s.sample.filter(x=>s.audited[x.row]===undefined||s.audited[x.row]==="").length;
+  if(left)return{done:false,left,tested:s.sample.length-left,total:s.sample.length};
+  const tm=num(s.tm)||materiality().pm||0;let proj=0;const I=s.info||{};const d=x=>bookV(x)-Math.abs(num(s.audited[x.row]));
+  if(s.method.startsWith("MUS")){for(const x of s.sample){if(x.key)proj+=d(x);else proj+=bookV(x)?(d(x)/bookV(x))*I.iv:0;}}
+  else if(s.method==="Random"){const sb=s.sample.reduce((t,x)=>t+bookV(x),0),sd=s.sample.reduce((t,x)=>t+d(x),0);proj=sb?sd/sb*I.tot:0;}
+  else{proj=s.sample.reduce((t,x)=>t+d(x),0);}
+  proj=r2(proj);return{done:true,proj,tm,over:Math.abs(proj)>tm,dsum:r2(s.sample.reduce((t,x)=>t+d(x),0))};}
+function evalHTML(ev){return ev&&ev.done?`<div class="msg ${ev.over?"bad":"ok"}">ผลต่างที่พบในตัวอย่าง ${fmt(ev.dsum)} · ประมาณการผลต่างทั้งประชากร ${fmt(ev.proj)} เทียบ TM ${fmt(ev.tm)}: <b>${ev.over?"เกิน TM":"ไม่เกิน TM"}</b></div>`:ev?`<div class="msg warn">ตรวจแล้ว ${ev.tested}/${ev.total} รายการ เหลือ ${ev.left} รายการ โปรแกรมยังไม่สรุปผล</div>`:"";}
+function sampCSV(line){const s=sampState(line),I=s.info||{},P=s.population||{},ev=evaluate(line);const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const n2=v=>v==null||v===""||isNaN(v)?"":(+v).toFixed(2);
+  const head=[["บริษัท",S.company.name],["รายการในงบ",line],["วิธี",s.method],["ด้านที่สุ่ม",SIDES[P.side||s.side]],["seed",s.seed||"-"],["แหล่ง GL",P.source],["จำนวนรายการในประชากร",P.count],["ยอดประชากร",n2(P.total)],["TM",n2(I.tm||num(s.tm))],["n",I.n??""],["ช่วง (J)",n2(I.iv)],["จุดเริ่ม",n2(I.start)],["Key items ยอดขั้นต่ำ",n2(I.threshold)],["สุ่มเมื่อ",s.drawnAt||""],["รหัสตรวจสอบประชากร",P.fp||""]];
+  const cols=["ลำดับ","วันที่","เลขที่เอกสาร","รหัสบัญชี","ชื่อบัญชี","รายละเอียด","Dr.(Cr.)","ยอดที่ใช้สุ่ม","ประเภท","จำนวนจุดสุ่ม","ยอดที่ตรวจได้","ผลต่าง"];
+  const body=s.sample.map((x,i)=>{const a=s.audited[x.row];const has=a!==undefined&&a!=="";return[i+1,x.date,x.doc,x.code,x.name||"",x.desc,n2(x.amt),n2(bookV(x)),x.key?"Key item":"สุ่ม",x.hits||1,has?n2(a):"",has?n2(bookV(x)-Math.abs(num(a))):""];});
+  const tail=ev&&ev.done?[[],["ผลต่างที่พบในตัวอย่าง",n2(ev.dsum)],["ประมาณการผลต่างทั้งประชากร",n2(ev.proj)],["เทียบ TM",ev.over?"เกิน TM":"ไม่เกิน TM"]]:[[],["สถานะ",ev?`ยังตรวจไม่ครบ ${ev.tested}/${ev.total} รายการ`:"ยังไม่สุ่ม"]];
+  return"﻿"+[...head,[],cols,...body,...tail].map(r=>r.map(q).join(",")).join("\r\n");}
+function sampOverview(){const done=Object.keys(S.sampling).filter(l=>(S.sampling[l].sample||[]).length);if(!done.length)return"";
+  return`<div class="card"><h2>งานสุ่มทั้งหมด (${done.length})</h2><table><tr><th>รายการในงบ</th><th>ด้าน</th><th>วิธี</th><th class="n">ตัวอย่าง</th><th>ผล</th><th></th></tr>${done.map(l=>{const s=S.sampling[l],ev=evaluate(l),st=sampStale(l);
+    return`<tr><td>${esc(l)}</td><td class="small">${esc(SIDES[(s.population||{}).side||s.side]||"")}</td><td>${esc(s.method)}</td><td class="n">${s.sample.length}</td><td>${st.length?'<span class="warn">ต้องสุ่มใหม่</span>':ev&&ev.done?(ev.over?'<span class="bad">เกิน TM</span>':'<span class="ok">ไม่เกิน TM</span>'):`ตรวจแล้ว ${ev.tested}/${ev.total}`}</td><td><button class="sec" data-sopen="${esc(l)}">เปิด</button></td></tr>`;}).join("")}</table></div>`;}
 function renderSamp(){
-  const lines=LINE_NAMES.filter(n=>n!==RE_LINE);const cur=S._sampLine||lines[0];
-  let h=`<div class="card"><h2>นำเข้า GL (.xlsx)</h2><div class="row"><label>เลือกไฟล์<input id="fileGL" type="file" accept=".xlsx,.xls"></label><span class="small">${GL?`GL: ${esc(GL.name)} · ${GL.rows.length} แถว`:"ยังไม่ได้นำเข้า GL (ข้อมูล GL อยู่ในหน่วยความจำเท่านั้น ตัวอย่างที่สุ่มแล้วจะถูกเก็บใน JSON)"}</span></div>
-   <div class="row" style="margin-top:8px"><label>รายการในงบ<select id="sLine">${lines.map(n=>`<option ${n===cur?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div></div>`;
+  const lines=LINE_NAMES.filter(n=>n!==RE_LINE);const cur=S._sampLine||lines[0];const nt=glNotInTb();
+  let h=`<div class="card"><h2>นำเข้า GL (.xlsx)</h2><p class="small">หัวคอลัมน์ที่ต้องมี: วันที่ | เลขที่เอกสาร | รหัสบัญชี | ชื่อบัญชี | รายละเอียด | Dr.(Cr.) · แถวที่รายละเอียดมีคำว่า "ยอดยกมา" ใช้กระทบยอดเท่านั้น ไม่นำไปสุ่ม</p>
+   <div class="row"><label>เลือกไฟล์<input id="fileGL" type="file" accept=".xlsx,.xls"></label><span class="small">${GL?`GL: ${esc(GL.name)} · ${GL.rows.length.toLocaleString()} แถว (เก็บในไฟล์งาน .json)`:"ยังไม่ได้นำเข้า GL"}</span></div>
+   ${nt.length?`<div class="msg warn small">รหัสบัญชีใน GL ที่ไม่มีใน TB (จึงไม่อยู่ในประชากรของรายการใด): ${nt.map(x=>`${esc(x.code)} ${esc(x.name)} (${x.n} รายการ สุทธิ ${fmt(x.sum)})`).join(" · ")}</div>`:""}
+   <div class="row" style="margin-top:8px"><label>รายการในงบ<select id="sLine">${lines.map(n=>`<option ${n===cur?"selected":""}>${esc(n)}</option>`).join("")}</select></label></div></div>`+sampOverview();
   const s=sampState(cur);if(!s.method)s.method=defaultMethodFor(cur)||"";if(!s.tm&&materiality().pm)s.tm=r2(materiality().pm);
-  if(GL&&S.tb.accounts.length){const Pp=population(cur);const glSum=r2(Pp.rows.reduce((t,r)=>t+r.amt,0));const tbSum=r2(lineAccounts(cur).reduce((t,a)=>t+a.cur,0));const diff=r2(glSum-tbSum);
-    h+=`<div class="card"><h2>กระทบยอดก่อนสุ่ม</h2><p>ผลรวม Dr.(Cr.) ใน GL (รวมยอดยกมา ${Pp.opening.length} แถว) = <b>${fmt(glSum)}</b> · TB ก่อนปรับปรุง = <b>${fmt(tbSum)}</b> · ผลต่าง <b class="${diff?"bad":"ok"}">${fmt(diff)}</b></p>
-     ${diff?`<div class="msg bad">ยอดไม่ตรง ต้องยืนยันพร้อมเหตุผลก่อนสุ่ม</div><div class="row"><label style="flex:1">เหตุผล<input id="sRR" value="${esc(s.reconReason)}"></label><button id="sRC">ยืนยันและดำเนินการต่อ</button></div>`:'<div class="msg ok">ยอดตรงกัน</div>'}
-     <p class="small">ประชากรสำหรับสุ่ม (ไม่รวมยอดยกมา): ${Pp.items.length} รายการ รวม ${fmt(Pp.items.reduce((t,r)=>t+Math.abs(r.amt),0))}</p></div>`;
-    const can=!diff||s.reconOK;
+  if(GL&&S.tb.accounts.length){const Pp=population(cur,s.side);const ok=reconOk(s,Pp);
+    h+=`<div class="card"><h2>ประชากรและการกระทบยอดก่อนสุ่ม</h2>
+     <div class="row"><label>ด้านที่สุ่ม<select id="sSide">${Object.entries(SIDES).map(([k,t])=>`<option value="${k}" ${s.side===k?"selected":""}>${t}</option>`).join("")}</select></label></div>
+     <table style="margin-top:8px"><tr><th>รหัส</th><th>ชื่อบัญชี</th><th class="n">TB ก่อนปรับปรุง ${esc(yLabel("cur"))}</th><th class="n">ผลรวม GL (รวมยอดยกมา)</th><th class="n">ผลต่าง</th></tr>
+     ${Pp.rec.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${fmt(x.tb)}</td><td class="n">${fmt(x.gl)}</td><td class="n ${x.diff?"bad":""}">${fmt(x.diff)}</td></tr>`).join("")}
+     <tr style="font-weight:700"><td></td><td>รวม</td><td class="n">${fmt(Pp.tbSum)}</td><td class="n">${fmt(Pp.glSum)}</td><td class="n">${fmt(Pp.diff)}</td></tr></table>
+     ${!Pp.diff?'<div class="msg ok">✓ ผลรวม GL เท่ายอดในงบทดลองก่อนปรับปรุง</div>':ok?`<div class="msg warn">ยืนยันผลต่าง ${fmt(Pp.diff)} แล้ว: ${esc(s.reconReason)} <button class="sec" id="sRU">ยกเลิกการยืนยัน</button></div>`:`<div class="msg bad">ผลรวม GL ต่างจาก TB ก่อนปรับปรุง ${fmt(Pp.diff)} บาท ต้องยืนยันพร้อมเหตุผลก่อนสุ่ม${s.reconOK?" (ผลต่างเปลี่ยนจากที่ยืนยันไว้)":""}</div><div class="row"><label style="flex:1">เหตุผลที่ยอมรับผลต่าง<input id="sRR" value="${esc(s.reconReason)}"></label><button id="sRC">ยืนยันและดำเนินการต่อ</button></div>`}
+     <p class="small">ประชากรสำหรับสุ่ม: <b>${Pp.items.length.toLocaleString()}</b> รายการ รวม <b>${fmt(Pp.total)}</b> (${SIDES[s.side]}) · ไม่นำมาสุ่ม: ยอดยกมา ${Pp.opening.length} แถว${s.side!=="abs"?` · อีกด้าน ${Pp.opp.length} รายการ ${fmt(Pp.opp.reduce((t,r)=>t+r.amt,0))}`:""}</p></div>`;
     h+=`<div class="card"><h2>วิธีสุ่ม</h2><div class="row"><label>วิธี<select id="sM">${["","MUS 95%","MUS 90%","MUS 80%","Random","Key items"].map(x=>`<option ${x===s.method?"selected":""} value="${x}">${x||"— เลือก —"}</option>`).join("")}</select></label>
       <label>TM<input id="sTM" value="${esc(s.tm)}" style="width:130px"></label><label>seed<input id="sSeed" value="${esc(s.seed)}" style="width:110px"></label><label>n (Random)<input id="sN" value="${esc(s.n)}" style="width:80px"></label><label>ค่าขั้นต่ำ Key item<input id="sT" value="${esc(s.threshold)}" style="width:130px"></label>
-      <button id="sGo" ${can?"":"disabled"}>สุ่มตัวอย่าง</button></div><p class="small">ค่าเริ่มของวิธีมาจากแท็บวางแผน (${esc(defaultMethodFor(cur)||"ยังไม่ได้กำหนด")}) · MUS: n = ประชากร × CF ÷ TM (95%=3.0, 90%=2.3, 80%=1.6) · seed เดิม + ข้อมูลเดิม = ตัวอย่างชุดเดิม</p><div id="sErr"></div></div>`;}
-  if(s.sample.length){const I=s.info||{};const ev=evaluate(cur);
-    h+=`<div class="card"><h2>ตัวอย่าง (${s.sample.length} รายการ)</h2><p class="small">${s.method.startsWith("MUS")?`ประชากร ${fmt(I.tot)} · n = ${I.n} · ช่วง ${fmt(I.iv)} · จุดเริ่ม ${fmt(I.start)} · ได้ ${I.selected} รายการ${I.selected<I.n?` <span class="warn">(น้อยกว่า n เพราะรายการใหญ่ถูกจุดสุ่มหลายจุด ${I.multi} รายการ)</span>`:""}`:s.method==="Key items"?`ส่วนที่ไม่ได้ตรวจ ${fmt(I.untested)}${I.pm!=null&&I.untested>=I.pm?' <span class="bad">≥ PM ต้องทำ Analytical หรือสุ่มเพิ่ม</span>':""}`:`ประชากร ${fmt(I.tot)} · n = ${I.n}`}</p>
-     <div class="scroll"><table><thead><tr><th>วันที่</th><th>เลขที่เอกสาร</th><th>รหัส</th><th>รายละเอียด</th><th class="n">ยอดตามบัญชี</th><th>Key</th><th class="n">ยอดที่ตรวจได้</th></tr></thead><tbody>${s.sample.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.doc)}</td><td>${esc(x.code)}</td><td>${esc(x.desc)}</td><td class="n">${fmt(x.amt)}</td><td>${x.key?"✓":""}</td><td><input data-au="${x.row}" value="${esc(s.audited[x.row]??"")}" style="width:130px;text-align:right" placeholder="ยังไม่ตรวจ"></td></tr>`).join("")}</tbody></table></div>
+      <button id="sGo" ${ok?"":"disabled"}>${s.sample.length?"สุ่มใหม่":"สุ่มตัวอย่าง"}</button></div><p class="small">ค่าเริ่มของวิธีมาจากแท็บวางแผน (${esc(defaultMethodFor(cur)||"ยังไม่ได้กำหนด")}) · MUS: n = ประชากร × CF ÷ TM (95%=3.0, 90%=2.3, 80%=1.6) · seed เดิม + ข้อมูลเดิม = ตัวอย่างชุดเดิม</p><div id="sErr"></div></div>`;}
+  else if(!GL)h+='<div class="card small">นำเข้า GL เพื่อเริ่มสุ่มตัวอย่าง</div>';
+  if(s.sample.length){const I=s.info||{};const ev=evaluate(cur);const st=sampStale(cur);
+    h+=`<div class="card"><h2>ตัวอย่าง (${s.sample.length} รายการ)</h2>${st.map(w=>`<div class="msg warn">${esc(w)}</div>`).join("")}<p class="small">${s.method.startsWith("MUS")?`ประชากร ${fmt(I.tot)} · n = ${I.n} · ช่วง ${fmt(I.iv)} · จุดเริ่ม ${fmt(I.start)} · ได้ ${I.selected} รายการ${I.selected<I.n?` <span class="warn">(น้อยกว่า n เพราะรายการใหญ่ถูกจุดสุ่มหลายจุด ${I.multi} รายการ)</span>`:""}`:s.method==="Key items"?`ส่วนที่ไม่ได้ตรวจ ${fmt(I.untested)}${I.pm!=null&&I.untested>=I.pm?' <span class="bad">≥ PM ต้องทำ Analytical หรือสุ่มเพิ่ม</span>':""}`:`ประชากร ${fmt(I.tot)} · n = ${I.n}`}${s.drawnAt?` · สุ่มเมื่อ ${esc(new Date(s.drawnAt).toLocaleString("th-TH"))}`:""}</p>
+     <div class="scroll"><table><thead><tr><th>วันที่</th><th>เลขที่เอกสาร</th><th>รหัส</th><th>รายละเอียด</th><th class="n">ยอดตามบัญชี</th><th>Key</th><th class="n">ยอดที่ตรวจได้ (บวก)</th><th class="n">ผลต่าง</th></tr></thead><tbody>${s.sample.map(x=>{const a=s.audited[x.row],has=a!==undefined&&a!=="";return`<tr><td>${esc(x.date)}</td><td>${esc(x.doc)}</td><td>${esc(x.code)}</td><td>${esc(x.desc)}</td><td class="n">${fmt(x.amt)}</td><td>${x.key?"✓":""}${x.hits>1?` ×${x.hits}`:""}</td><td><input data-au="${x.row}" value="${esc(a??"")}" style="width:130px;text-align:right" placeholder="ยังไม่ตรวจ"></td><td class="n" data-df="${x.row}">${has?fmt(bookV(x)-Math.abs(num(a))):""}</td></tr>`;}).join("")}</tbody></table></div>
      <div class="row" style="margin-top:8px"><button class="sec" id="sCsv">ส่งออก CSV</button></div>
-     <div id="sEval">${ev&&ev.done?`<div class="msg ${ev.over?"bad":"ok"}">ประมาณการผลต่างทั้งประชากร ${fmt(ev.proj)} เทียบ TM ${fmt(ev.tm)}: ${ev.over?"เกิน TM":"ไม่เกิน TM"}</div>`:ev?`<div class="msg warn">ยังตรวจไม่ครบ เหลือ ${ev.left} รายการ โปรแกรมยังไม่สรุปผล</div>`:""}</div></div>`;}
+     <div id="sEval">${evalHTML(ev)}</div></div>`;}
   $("#sampBody").innerHTML=h;
   $("#fileGL").onchange=async e=>{const f=e.target.files[0];if(f)loadGLFile(await f.arrayBuffer(),f.name);};
   $("#sLine").onchange=()=>{S._sampLine=$("#sLine").value;renderSamp();};
-  if($("#sRC"))$("#sRC").onclick=()=>{const r=$("#sRR").value.trim();if(!r){banner("กรอกเหตุผลก่อนยืนยัน","warn");return;}s.reconReason=r;s.reconOK=true;renderSamp();};
+  document.querySelectorAll("[data-sopen]").forEach(b=>b.onclick=()=>{S._sampLine=b.dataset.sopen;renderSamp();});
+  if($("#sSide"))$("#sSide").onchange=()=>{s.side=$("#sSide").value;renderSamp();};
+  if($("#sRC"))$("#sRC").onclick=()=>{const r=$("#sRR").value.trim();if(!r){banner("กรอกเหตุผลก่อนยืนยัน","warn");return;}s.reconReason=r;s.reconOK=true;s.reconDiff=population(cur,s.side).diff;renderSamp();};
+  if($("#sRU"))$("#sRU").onclick=()=>{s.reconOK=false;s.reconDiff=null;renderSamp();};
   const bind=(id,k)=>{if($(id))$(id).onchange=()=>{s[k]=$(id).value.trim();};};bind("#sTM","tm");bind("#sSeed","seed");bind("#sN","n");bind("#sT","threshold");
   if($("#sM"))$("#sM").onchange=()=>{s.method=$("#sM").value;};
-  if($("#sGo"))$("#sGo").onclick=()=>{try{["#sTM","#sSeed","#sN","#sT"].forEach(i=>$(i).dispatchEvent(new Event("change")));s.method=$("#sM").value;drawSample(cur);renderSamp();}catch(err){$("#sErr").innerHTML=`<div class="msg bad">${esc(err.message)}</div>`;}};
-  document.querySelectorAll("[data-au]").forEach(i=>i.onchange=()=>{s.audited[i.dataset.au]=i.value.trim()===""?"":num(i.value);const ev=evaluate(cur);$("#sEval").innerHTML=ev&&ev.done?`<div class="msg ${ev.over?"bad":"ok"}">ประมาณการผลต่างทั้งประชากร ${fmt(ev.proj)} เทียบ TM ${fmt(ev.tm)}: ${ev.over?"เกิน TM":"ไม่เกิน TM"}</div>`:`<div class="msg warn">ยังตรวจไม่ครบ เหลือ ${ev.left} รายการ โปรแกรมยังไม่สรุปผล</div>`;});
-  if($("#sCsv"))$("#sCsv").onclick=()=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const lines=[["รายการในงบ","วันที่","เลขที่เอกสาร","รหัสบัญชี","รายละเอียด","ยอดตามบัญชี","Key item","ยอดที่ตรวจได้"].map(q).join(",")].concat(s.sample.map(x=>[cur,x.date,x.doc,x.code,x.desc,x.amt,x.key?"Y":"",s.audited[x.row]??""].map(q).join(",")));download(`sample-${cur}.csv`,"﻿"+lines.join("\r\n"),"text/csv");};
+  if($("#sGo"))$("#sGo").onclick=()=>{try{["#sTM","#sSeed","#sN","#sT"].forEach(i=>$(i).dispatchEvent(new Event("change")));s.method=$("#sM").value;
+    if(s.sample.length&&Object.values(s.audited).some(v=>v!=="")&&!confirm("สุ่มใหม่? ยอดที่ตรวจได้ที่กรอกไว้ในชุดเดิมจะถูกล้าง"))return;drawSample(cur);renderSamp();}catch(err){$("#sErr").innerHTML=`<div class="msg bad">${esc(err.message)}</div>`;}};
+  document.querySelectorAll("[data-au]").forEach(i=>i.onchange=()=>{const k=i.dataset.au;s.audited[k]=i.value.trim()===""?"":num(i.value);const x=s.sample.find(y=>String(y.row)===k);
+    const c=document.querySelector(`[data-df="${k}"]`);if(c&&x)c.textContent=s.audited[k]===""?"":fmt(bookV(x)-Math.abs(num(s.audited[k])));$("#sEval").innerHTML=evalHTML(evaluate(cur));});
+  if($("#sCsv"))$("#sCsv").onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");download(`sampling-${cur.replace(/[\\/:*?"<>|\s()]+/g,"-").slice(0,40)}-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.csv`,sampCSV(cur),"text/csv");};
 }
 
 /* ---------------- save / load ---------------- */
-$("#btnSave").onclick=()=>{const name=(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-");download(`audit-project-${name}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S,null,1),"application/json");};
+$("#btnSave").onclick=()=>{const name=(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-");download(`audit-project-${name}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(Object.assign({},S,{gl:GL}),null,1),"application/json");};
+$("#btnNew").onclick=()=>{if(S.tb.accounts.length&&!confirm("ล้างงานที่เปิดอยู่แล้วเริ่มงานใหม่? ถ้ายังไม่ได้บันทึกงาน (.json) ข้อมูลจะหายทั้งหมด"))return;S=newState();GL=null;tbWB=null;$("#tbSetup").innerHTML="";$("#mapResult").innerHTML="";banner("เริ่มงานใหม่แล้ว");showTab("company");};
+function validGL(g){return!!(g&&typeof g==="object"&&Array.isArray(g.rows)&&g.rows.every(r=>r&&typeof r.code==="string"&&typeof r.amt==="number"));}
 $("#fileJson").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();e.target.value="";openJsonText(t);});
 function validateProject(o){const err=[];if(!o||typeof o!=="object")return["ไม่ใช่ JSON object"];if(o.app!==APP_ID)err.push("ไม่ใช่ไฟล์งานของ Audit Project");if(typeof o.version!=="number")err.push("ไม่มีเลขเวอร์ชัน");
   if(!o.company||typeof o.company!=="object")err.push("ไม่มีข้อมูลกิจการ");if(!o.tb||!Array.isArray(o.tb.accounts))err.push("ไม่มี TB");else if(o.tb.accounts.some(a=>typeof a.code!=="string"||typeof a.cur!=="number"))err.push("โครงสร้าง TB ไม่ถูกต้อง");
-  if(typeof o.mapping!=="object")err.push("ไม่มี Mapping");if(!Array.isArray(o.adj))err.push("ไม่มี ADJ");return err;}
+  if(typeof o.mapping!=="object")err.push("ไม่มี Mapping");if(!Array.isArray(o.adj))err.push("ไม่มี ADJ");if(o.gl!=null&&!validGL(o.gl))err.push("โครงสร้าง GL ไม่ถูกต้อง");return err;}
 function openJsonText(t){let o;try{o=JSON.parse(t);}catch(e){banner("อ่านไฟล์ JSON ไม่ได้: "+esc(e.message),"bad",0);return;}const err=validateProject(o);
   if(err.length){banner("ไฟล์ไม่ถูกต้อง ไม่ได้แทนที่งานปัจจุบัน: "+esc(err.join(" · ")),"bad",0);return;}
   const b=$("#banner");b.innerHTML=`<div class="msg warn" style="margin:0 16px">ไฟล์ถูกต้อง (${o.tb.accounts.length} บัญชี, ADJ ${o.adj.length} รายการ) แทนที่งานที่เปิดอยู่หรือไม่? <button id="jYes">แทนที่</button> <button class="sec" id="jNo">ยกเลิก</button></div>`;
-  $("#jYes").onclick=()=>{S=Object.assign(newState(),o);S.planning=Object.assign(newState().planning,o.planning||{});b.innerHTML="";banner("เปิดงานแล้ว");render();};$("#jNo").onclick=()=>b.innerHTML="";}
+  $("#jYes").onclick=()=>{GL=o.gl||null;delete o.gl;S=Object.assign(newState(),o);S.planning=Object.assign(newState().planning,o.planning||{});b.innerHTML="";banner("เปิดงานแล้ว");render();};$("#jNo").onclick=()=>b.innerHTML="";}
 
 /* ---------------- print ---------------- */
 function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
@@ -667,7 +772,8 @@ function render(){renderCompany();renderUnmapped();
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
-window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render};
+window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render,
+  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,get gl(){return GL;}};
 </script>
 </body>
 </html>
