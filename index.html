@@ -20,7 +20,16 @@ header.app button,header.app label.btn,header.app a.btn{background:#fff;color:va
 nav.tabs{display:flex;gap:2px;flex-wrap:wrap;padding:0 12px;background:#e8ebef;border-bottom:1px solid var(--line)}
 nav.tabs button{border:0;background:none;padding:10px 12px;font:inherit;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
 nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
-nav.tabs.sub{background:#f5f7f9}nav.tabs.sub button{padding:7px 12px;font-size:13px}
+.cwrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start;margin:10px 16px}
+.cprev{overflow:auto;max-height:calc(100vh - 250px);background:#e9ecef;padding:12px;border-radius:8px}
+.lpage{width:210mm;min-height:297mm;box-sizing:border-box;margin:0 auto 14px;padding:20mm 20mm 18mm 25mm;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.cpanel{position:sticky;top:8px;max-height:calc(100vh - 250px);overflow:auto}
+.cside{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.cside label{display:flex;flex-direction:column;margin:6px 0;font-size:13px;gap:2px}.cside label.chk{flex-direction:row;align-items:center;gap:6px}
+.cside summary{cursor:pointer;font-weight:600}.cside input:not([type=checkbox]),.cside select,.cside textarea{width:100%;box-sizing:border-box}
+.clist{max-height:220px;overflow:auto;margin-top:6px}.ci{padding:5px 7px;border-radius:6px;cursor:pointer;font-size:13px}.ci:hover{background:#f1f4f7}.ci.on{background:#e3eefb}
+@media(max-width:1100px){.cwrap{grid-template-columns:1fr}.cpanel{position:static;max-height:none}}
+@page ltr{size:A4;margin:20mm 20mm 18mm 25mm}nav.tabs.sub{background:#f5f7f9}nav.tabs.sub button{padding:7px 12px;font-size:13px}
 main{padding:16px;max-width:1280px;margin:0 auto}
 section.view{display:none}section.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
@@ -116,6 +125,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
   table{page-break-inside:auto}tr{page-break-inside:avoid;break-inside:avoid}thead{display:table-header-group}
   .note{page-break-inside:avoid;break-inside:avoid}
   .rpage{border:0;box-shadow:none;margin:0;break-after:page;page-break-after:always}
+  .lpage{page:ltr;width:auto;min-height:0;padding:0;margin:0;box-shadow:none;break-after:page;page-break-after:always}
   .rpage .rp{border:0!important}
   mark{background:#fff3a3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:A4 portrait;margin:15mm}
@@ -199,7 +209,8 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 <section class="view" id="v-planprint"><div id="planPrintBody"></div></section>
 <!-- Tax Cal / Confirm (รอกำหนดเนื้อหา) -->
 <section class="view" id="v-tax"><div class="card"><h2>Tax Cal</h2><p>หน้านี้เตรียมไว้สำหรับการคำนวณภาษีเงินได้นิติบุคคล ยังไม่มีเนื้อหา</p><p class="small">จะทำต่อเมื่อกำหนดขั้นตอนและแบบฟอร์มที่ต้องการแล้ว</p></div></section>
-<section class="view" id="v-conf"><div class="card"><h2>Confirm</h2><p>หน้านี้เตรียมไว้สำหรับงานขอยืนยันยอด (ธนาคาร ลูกหนี้ เจ้าหนี้ และอื่น ๆ) ยังไม่มีเนื้อหา</p><p class="small">จะทำต่อเมื่อกำหนดขั้นตอนและแบบฟอร์มที่ต้องการแล้ว</p></div></section>
+<section class="view" id="v-conf"><div id="confBody"></div></section>
+<section class="view" id="v-confprint"><div id="confPrintBody"></div></section>
 <!-- คู่มือ -->
 <section class="view" id="v-guide"><div class="card"><h2>คู่มือการใช้งาน</h2>
   <ol style="line-height:1.9;padding-left:20px">
@@ -211,10 +222,11 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
    <li><b>Leadsheet</b> ดูยอดรายบัญชีของแต่ละรายการในงบ (คลิกตัวเลขในงบการเงินเพื่อมาหน้านี้ได้)</li>
    <li><b>ROMM</b> ประเมินความเสี่ยงสืบเนื่องและการควบคุมรายรายการ Significant โปรแกรมแนะนำวิธีตรวจ</li>
    <li><b>Sampling</b> นำเข้า GL แล้วสุ่มตัวอย่างตามวิธีที่เลือก</li>
+   <li><b>Confirm</b> หนังสือตอบรับงาน หนังสือรับรองผู้บริหาร หนังสือยืนยันยอด (ธนาคาร ลูกหนี้/เจ้าหนี้ กรรมการ ผู้ถือหุ้นไทย) กรอกข้อมูลในแถบด้านขวา ส่งออก Word หรือ PDF และติดตามผลใน "ทะเบียนคุม" (ส่งออก Excel)</li>
    <li><b>Summary</b> สรุปการวางแผน พิมพ์เป็น PDF ได้</li>
    <li><b>Financial Statement</b> งบการเงิน (พิมพ์ / Excel), หมายเหตุ และรายงานผู้สอบบัญชี เลือกภาษาไทย/อังกฤษได้</li>
   </ol>
-  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด · Tax Cal และ Confirm ยังไม่มีเนื้อหา</p></div></section>
+  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด · Tax Cal ยังไม่มีเนื้อหา</p></div></section>
 <!-- Sampling -->
 <section class="view" id="v-samp"><div id="sampBody"></div></section>
 </main>
@@ -276,7 +288,7 @@ let tbWB = null, tbFileName = "", GL = null;
 function newState(){return{app:APP_ID,version:APP_VER,company:{name:"",yearEnd:"",address:"",business:"",nameEn:"",addressEn:"",businessEn:""},lang:"th",acctEn:{},
   tb:{curLabel:"",pyLabel:"",accounts:[],source:""},mapping:{},mappingSource:"",rjeDrafts:[],adj:[],status:{},leadNotes:{},notesText:{},
   autoMap:{},noteHidden:{},
-  report:Object.assign({auditor:"",cpa:"",firm:"",city:"",headEn:"",headTh:"",logo:"",date:"",cover:true,opinion:"unmod"},firmDefaults()),reportText:{},
+  report:Object.assign({auditor:"",cpa:"",firm:"",city:"",headEn:"",headTh:"",logo:"",date:"",cover:true,opinion:"unmod"},firmDefaults()),reportText:{},conf:confDefaults(),
   planning:{benchmark:"",pct:"",pmPct:75,cttPct:5,reason:"",saved:false,manualSig:{},sigReason:{},romm:{},irReason:{}},
   sampling:{}};}
 
@@ -378,12 +390,12 @@ function download(name,text,type){const b=new Blob([text],{type});const a=docume
 /* ---------------- tabs ---------------- */
 // แถบหัวข้อหลัก: Trial Balance และ Financial Statement มีหัวข้อย่อย; Materiality/Scoping/ROMM/Summary ใช้หน้าวางแผนเดียวกันแต่แสดงเฉพาะส่วนของตน
 const TABS=[["company","ข้อมูลงาน"],["tb","Trial Balance"],["adj","Adjust Items"],["mat","Materiality"],["scope","Scoping"],["lead","Leadsheet"],["romm","ROMM"],["samp","Sampling"],["tax","Tax Cal"],["conf","Confirm"],["sum","Summary"],["fs","Financial Statement"],["guide","คู่มือ"]];
-const SUBTABS={tb:[["import","นำเข้า & จับคู่"],["tb","ตาราง TB"]],fs:[["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"]]};
+const SUBTABS={tb:[["import","นำเข้า & จับคู่"],["tb","ตาราง TB"]],conf:[["c_eng","ตอบรับงาน"],["c_rep","รับรองผู้บริหาร"],["c_bank","ยืนยันยอดธนาคาร"],["c_party","ยืนยันยอดลูกหนี้/เจ้าหนี้"],["c_dir","ยืนยันยอดกรรมการ"],["c_sh","ยืนยันผู้ถือหุ้นไทย"],["c_reg","ทะเบียนคุม"]],fs:[["fs","งบการเงิน"],["notes","หมายเหตุ"],["report","รายงานผู้สอบ"]]};
 const PLAN_PARTS=["mat","scope","romm","sum"];
 const tabGroup=t=>Object.keys(SUBTABS).find(g=>SUBTABS[g].some(x=>x[0]===t))||t;
-const tabView=t=>PLAN_PARTS.includes(t)?"plan":t;
+const tabView=t=>PLAN_PARTS.includes(t)?"plan":t.startsWith("c_")?"conf":t;
 let curTab="company";
-function showTab(t){if(t==="plan")t="mat";curTab=t;const g=tabGroup(t),v=tabView(t);
+function showTab(t){if(t==="plan")t="mat";if(SUBTABS[t]&&!SUBTABS[t].some(x=>x[0]===t))t=SUBTABS[t][0][0];curTab=t;const g=tabGroup(t),v=tabView(t);
   document.querySelectorAll("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===g));
   const sub=SUBTABS[g];$("#subtabs").innerHTML=sub?sub.map(([k,l])=>`<button data-t="${k}" class="${k===t?"on":""}">${l}</button>`).join(""):"";$("#subtabs").style.display=sub?"":"none";
@@ -1374,6 +1386,230 @@ function renderReport(){
   renderReportPages();
 }
 
+/* ---------------- Confirm: หนังสือตอบรับงาน, หนังสือรับรองผู้บริหาร, หนังสือยืนยันยอด และทะเบียนคุม ---------------- */
+// ถ้อยคำเขียนตามแนวมาตรฐานการสอบบัญชี (TSA 210 / 505 / 580) ปรับแก้ได้ในแถบด้านขวา ส่งออก Word (.doc) และพิมพ์เป็น PDF
+function confDefaults(){return{g:{sendDate:"",regNo:"",signer:"",signerTitle:"กรรมการผู้มีอำนาจลงนาม",audAddr:"",audPhone:"",audEmail:"",showBankAmt:false},
+  e:{date:"",to:"คณะกรรมการ",fee:"",vat:"exclude",pay:"เรียกเก็บเมื่อส่งมอบรายงานของผู้สอบบัญชี",extra:""},
+  r:{date:"",signers:"",extra:""},banks:[],parties:[],dirs:[],shs:[]};}
+function confState(){const D=confDefaults();S.conf=S.conf||{};for(const k of Object.keys(D))if(S.conf[k]==null)S.conf[k]=D[k];for(const k of ["g","e","r"])S.conf[k]=Object.assign({},D[k],S.conf[k]);return S.conf;}
+const confSel={};
+const CONF_KINDS={c_bank:{arr:"banks",pre:"BC",title:"ยืนยันยอดธนาคาร",who:"ธนาคาร"},c_party:{arr:"parties",pre:"AR",title:"ยืนยันยอดลูกหนี้/เจ้าหนี้",who:"คู่ค้า"},c_dir:{arr:"dirs",pre:"DC",title:"ยืนยันยอดกรรมการ",who:"กรรมการ"},c_sh:{arr:"shs",pre:"SH",title:"ยืนยันผู้ถือหุ้นไทย",who:"ผู้ถือหุ้น"}};
+function lDate(iso,blank="...................................."){if(!iso)return blank;const d=new Date(iso+"T00:00:00");return`${d.getDate()} ${TH_MONTHS[d.getMonth()]} ${d.getFullYear()+543}`;}
+function bahtText(n){n=Math.round(Math.abs(num(n))*100)/100;const D=["","หนึ่ง","สอง","สาม","สี่","ห้า","หก","เจ็ด","แปด","เก้า"],U=["","สิบ","ร้อย","พัน","หมื่น","แสน"];
+  const grp=s=>{let o="";const L=s.length;for(let i=0;i<L;i++){const d=+s[i],p=L-i-1;if(!d)continue;if(p===1&&d===1)o+="สิบ";else if(p===1&&d===2)o+="ยี่สิบ";else if(p===0&&d===1&&L>1&&+s[L-2]>0)o+="เอ็ด";else o+=D[d]+U[p];}return o;};
+  const rd=s=>{let o="";while(s.length>6){const h=s.slice(0,s.length-6);o+=grp(h)+"ล้าน";s=s.slice(s.length-6);}return o+grp(s);};
+  const b=Math.floor(n),st=Math.round((n-b)*100);let t=(b?rd(String(b))+"บาท":(st?"":"ศูนย์บาท"));t+=st?rd(String(st))+"สตางค์":"ถ้วน";return t;}
+function confBook(it,kind){if(kind==="c_bank"){let t=0;const aa=adjByAcct("cur");for(const c of it.codes||[]){const a=S.tb.accounts.find(x=>x.code===c);if(a)t+=a.cur+(aa[c]||0);}return r2(t);}
+  if(kind==="c_dir")return r2((it.items||[]).reduce((t,x)=>t+Math.abs(num(x.amount)),0));
+  if(kind==="c_sh")return num(it.shares);return r2(Math.abs(num(it.amount)));}
+function confRenumber(kind){const C=confState(),K=CONF_KINDS[kind];const n={};for(const it of C[K.arr]){const p=kind==="c_party"?(it.kind==="เจ้าหนี้"?"AP":"AR"):K.pre;n[p]=(n[p]||0)+1;it.ref=`${p}-${String(n[p]).padStart(2,"0")}`;}}
+function confNew(kind){const id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const base={id,sent:"",replied:"",conf:"",note:""};
+  if(kind==="c_bank")return Object.assign(base,{bank:"",branch:"",codes:[],feeAcct:"",channel:"post",active:true,closed:false});
+  if(kind==="c_party")return Object.assign(base,{kind:"ลูกหนี้",name:"",address:"",amount:""});
+  if(kind==="c_dir")return Object.assign(base,{name:"",address:"",items:[]});
+  return Object.assign(base,{name:"",address:"",shares:"",par:"",paid:""});}
+// ---- letter parts ----
+const LT_CSS=`.lt{font-family:"Angsana New","TH Sarabun New",serif;font-size:16pt;line-height:1.25;color:#000}
+.lt p{margin:0 0 6pt}.lt .c{text-align:center}.lt .r{text-align:right}.lt .b{font-weight:bold}.lt .i{text-indent:36pt;text-align:justify}
+.lt table.bx{border-collapse:collapse;width:100%;margin:4pt 0 8pt}.lt table.bx td,.lt table.bx th{border:1px solid #000;padding:2pt 6pt;vertical-align:top;font-size:16pt}
+.lt table.bx th{font-weight:bold;text-align:center}.lt td.n{text-align:right;white-space:nowrap}
+.lt table.sg{width:100%;border-collapse:collapse;margin-top:14pt}.lt table.sg td{vertical-align:top;text-align:center;width:50%;font-size:16pt;padding:0 6pt}
+.lt .cut{border-top:1px dashed #000;margin:14pt 0 8pt;padding-top:6pt}.lt ol{margin:0 0 6pt 0;padding-left:30pt}.lt li{margin-bottom:3pt;text-align:justify}`;
+const PB='<br clear="all" style="page-break-before:always">';
+document.head.insertAdjacentHTML("beforeend",`<style>${LT_CSS}</style>`);
+function ltCo(){return hlPending(S.company.name||P_("ชื่อบริษัท"));}
+function ltHead(){return`<p class="c b" style="font-size:18pt">${ltCo()}</p>${S.company.address?`<p class="c">${esc(S.company.address)}</p>`:""}`;}
+function ltAud(){const R=S.report,G=confState().g;return{name:R.auditor||P_("ชื่อผู้สอบบัญชี"),cpa:R.cpa||P_("เลขทะเบียน"),firm:R.firm||"",addr:G.audAddr||P_("ที่อยู่ผู้สอบบัญชี"),phone:G.audPhone||"",email:G.audEmail||""};}
+function ltSigner(){const G=confState().g;return`<p>ขอแสดงความนับถือ</p><p>&nbsp;</p><p>..................................................</p><p>(${hlPending(G.signer||P_("ชื่อกรรมการผู้มีอำนาจลงนาม"))})</p><p>${esc(G.signerTitle||"")}</p>`;}
+function ltReplyTo(){const A=ltAud();return`<p><b>โปรดส่งคำตอบโดยตรงถึง</b> ${hlPending(A.name)} ผู้สอบบัญชีรับอนุญาต${A.firm?` ${esc(A.firm)}`:""}<br>${hlPending(A.addr)}${A.phone?` โทร ${esc(A.phone)}`:""}${A.email?` อีเมล ${esc(A.email)}`:""}</p>`;}
+const ltEd=()=>hlPending(S.company.yearEnd?lDate(S.company.yearEnd):P_("วันสิ้นรอบบัญชี"));
+function ltReply(text,amtLine){const A=ltAud();return`<div class="cut"><p class="c b">ส่วนตอบกลับ (โปรดกรอกและส่งถึงผู้สอบบัญชีโดยตรง)</p><p>เรียน ${hlPending(A.name)} ผู้สอบบัญชีของ${ltCo()}</p><p class="i">${text}</p>
+  <p>☐ ถูกต้อง${amtLine?` ${amtLine}`:""}</p><p>☐ ไม่ถูกต้อง ยอดหรือข้อมูลตามบันทึกของเราคือ ............................................ รายละเอียดผลต่าง ...........................................................................</p>
+  <table class="sg"><tr><td></td><td><p>ลงชื่อ ..................................................</p><p>(..................................................)</p><p>ตำแหน่ง ........................................</p><p>วันที่ ........................................</p></td></tr></table></div>`;}
+// ---- 1 หนังสือตอบรับงาน ----
+function ltEngage(){const C=confState(),E=C.e,A=ltAud(),co=ltCo(),ed=ltEd(),fee=num(E.fee);
+  return`<p class="c b" style="font-size:18pt">หนังสือตอบรับงานสอบบัญชี</p><p class="r">วันที่ ${hlPending(lDate(E.date||C.g.sendDate,P_("วันที่ในหนังสือ")))}</p>
+  <p><b>เรื่อง</b> การตอบรับงานสอบบัญชีและค่าสอบบัญชี สำหรับปีสิ้นสุดวันที่ ${ed}</p><p><b>เรียน</b> ${esc(E.to||"คณะกรรมการ")} ${co}</p>
+  <p class="i">ตามที่${co} ("บริษัท") ประสงค์จะแต่งตั้งข้าพเจ้าเป็นผู้สอบบัญชีของบริษัท เพื่อตรวจสอบงบการเงินสำหรับปีสิ้นสุดวันที่ ${ed} ข้าพเจ้ายินดีรับงานดังกล่าว และขอยืนยันความเข้าใจร่วมกันเกี่ยวกับวัตถุประสงค์ ขอบเขต และเงื่อนไขของงานตามหนังสือฉบับนี้</p>
+  <p class="b">วัตถุประสงค์และขอบเขตของงาน</p>
+  <p class="i">ข้าพเจ้าจะตรวจสอบงบการเงินของบริษัท ซึ่งประกอบด้วยงบฐานะการเงิน ณ วันที่ ${ed} งบกำไรขาดทุน งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น และหมายเหตุประกอบงบการเงิน เพื่อแสดงความเห็นว่างบการเงินแสดงโดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะหรือไม่ ข้าพเจ้าจะปฏิบัติงานตามมาตรฐานการสอบบัญชี ซึ่งกำหนดให้ข้าพเจ้าปฏิบัติตามข้อกำหนดด้านจรรยาบรรณ และวางแผนและปฏิบัติงานเพื่อให้ได้ความเชื่อมั่นอย่างสมเหตุสมผลว่างบการเงินปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญหรือไม่</p>
+  <p class="i">เนื่องจากข้อจำกัดในตัวของการตรวจสอบและของระบบการควบคุมภายใน จึงมีความเสี่ยงที่หลีกเลี่ยงไม่ได้ที่ข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญบางรายการอาจไม่ถูกตรวจพบ แม้ว่าการตรวจสอบได้วางแผนและปฏิบัติอย่างเหมาะสมตามมาตรฐานการสอบบัญชีแล้ว ข้าพเจ้าจะแจ้งเป็นลายลักษณ์อักษรถึงข้อบกพร่องที่มีนัยสำคัญในการควบคุมภายในที่เกี่ยวข้องกับการตรวจสอบซึ่งข้าพเจ้าพบระหว่างการตรวจสอบ</p>
+  <p class="b">ความรับผิดชอบของผู้บริหาร</p><p class="i">การตรวจสอบจะดำเนินการบนพื้นฐานที่ผู้บริหารรับทราบและเข้าใจว่าผู้บริหารมีความรับผิดชอบต่อ</p>
+  <ol type="ก"><li>การจัดทำและนำเสนองบการเงินโดยถูกต้องตามที่ควรตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ</li>
+  <li>การควบคุมภายในที่ผู้บริหารพิจารณาว่าจำเป็น เพื่อให้สามารถจัดทำงบการเงินที่ปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญ ไม่ว่าจะเกิดจากการทุจริตหรือข้อผิดพลาด</li>
+  <li>การให้ข้าพเจ้าเข้าถึงบันทึกทางบัญชี เอกสารประกอบ และข้อมูลอื่นทั้งหมดที่เกี่ยวข้องกับการจัดทำงบการเงิน ข้อมูลเพิ่มเติมที่ข้าพเจ้าร้องขอ และบุคคลในบริษัทโดยไม่มีข้อจำกัด เพื่อให้ได้มาซึ่งหลักฐานการสอบบัญชี</li>
+  <li>การให้หนังสือรับรองเป็นลายลักษณ์อักษรเพื่อยืนยันคำรับรองที่ให้ไว้ระหว่างการตรวจสอบตามที่ข้าพเจ้าร้องขอ</li></ol>
+  <p class="b">การรายงาน</p><p class="i">ข้าพเจ้าจะเสนอรายงานของผู้สอบบัญชีต่อผู้ถือหุ้นของบริษัท ทั้งนี้ รูปแบบและเนื้อหาของรายงานอาจต้องเปลี่ยนแปลงตามสิ่งที่ตรวจพบจากการตรวจสอบ</p>
+  <p class="b">ค่าสอบบัญชี</p><p class="i">ค่าสอบบัญชีสำหรับงานตามขอบเขตข้างต้นเป็นจำนวนเงิน ${fee?`${fmt(fee)} บาท (${bahtText(fee)})`:hlPending(P_("ค่าสอบบัญชี"))}${E.vat==="exclude"?" ยังไม่รวมภาษีมูลค่าเพิ่ม":E.vat==="include"?" รวมภาษีมูลค่าเพิ่มแล้ว":""} ${esc(E.pay||"")} หากมีงานนอกเหนือขอบเขตข้างต้น ข้าพเจ้าจะแจ้งให้บริษัททราบและตกลงกันก่อนเริ่มงาน</p>
+  ${E.extra?String(E.extra).split(/\n+/).filter(Boolean).map(x=>`<p class="i">${hlPending(x)}</p>`).join(""):""}
+  <p class="i">หากบริษัทเห็นชอบตามเงื่อนไขข้างต้น กรุณาลงนามในช่องด้านล่างและส่งสำเนาหนังสือฉบับนี้คืนให้ข้าพเจ้า</p>
+  <table class="sg"><tr><td><p>ขอแสดงความนับถือ</p><p>&nbsp;</p><p>..................................................</p><p>(${hlPending(A.name)})</p><p>ผู้สอบบัญชีรับอนุญาต เลขทะเบียน ${hlPending(A.cpa)}</p>${A.firm?`<p>${esc(A.firm)}</p>`:""}</td>
+  <td><p>รับทราบและตกลงตามเงื่อนไขข้างต้น</p><p>&nbsp;</p><p>..................................................</p><p>(${hlPending(C.g.signer||P_("ชื่อกรรมการผู้มีอำนาจลงนาม"))})</p><p>${esc(C.g.signerTitle||"")}</p><p>วันที่ ........................................</p></td></tr></table>`;}
+// ---- 2 หนังสือรับรองผู้บริหาร ----
+function ltRep(){const C=confState(),R=C.r,A=ltAud(),co=ltCo(),ed=ltEd();
+  const items=["ข้าพเจ้าได้ปฏิบัติตามความรับผิดชอบในการจัดทำงบการเงินตามเงื่อนไขในหนังสือตอบรับงานสอบบัญชี และงบการเงินแสดงโดยถูกต้องตามที่ควรตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ",
+   "ข้อสมมติที่สำคัญที่ใช้ในการจัดทำประมาณการทางบัญชีมีความสมเหตุสมผล",
+   "ความสัมพันธ์และรายการกับบุคคลหรือกิจการที่เกี่ยวข้องกันได้บันทึกบัญชีและเปิดเผยอย่างเหมาะสม",
+   "เหตุการณ์ภายหลังวันที่ในงบการเงินทั้งหมดที่ต้องปรับปรุงหรือเปิดเผย ได้ปรับปรุงหรือเปิดเผยแล้ว",
+   "ผลกระทบของรายการที่ตรวจพบแต่ไม่ได้แก้ไข ไม่มีสาระสำคัญทั้งแต่ละรายการและโดยรวม",
+   "คดีความหรือข้อเรียกร้องที่เกิดขึ้นแล้วหรืออาจเกิดขึ้น ซึ่งควรพิจารณาในการจัดทำงบการเงิน ได้บันทึกบัญชีหรือเปิดเผยแล้ว",
+   "บริษัทมีกรรมสิทธิ์ในสินทรัพย์ทั้งหมด และไม่มีภาระผูกพันหรือการนำสินทรัพย์ไปเป็นหลักประกัน นอกจากที่เปิดเผยไว้ในงบการเงิน",
+   "ข้าพเจ้าได้ให้ท่านเข้าถึงข้อมูลทั้งหมดที่เกี่ยวข้องกับการจัดทำงบการเงิน ข้อมูลเพิ่มเติมที่ท่านร้องขอ และบุคคลในบริษัทโดยไม่มีข้อจำกัด",
+   "รายการทั้งหมดได้บันทึกบัญชีและแสดงไว้ในงบการเงินแล้ว",
+   "ข้าพเจ้าได้แจ้งผลการประเมินความเสี่ยงที่งบการเงินอาจแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญอันเป็นผลมาจากการทุจริต และข้อมูลการทุจริตหรือข้อสงสัยว่ามีการทุจริตที่ข้าพเจ้าทราบ",
+   "ข้าพเจ้าได้แจ้งการไม่ปฏิบัติตามกฎหมายและข้อบังคับที่ทราบหรือสงสัย ซึ่งควรพิจารณาผลกระทบในการจัดทำงบการเงิน",
+   "ข้าพเจ้าได้แจ้งชื่อบุคคลหรือกิจการที่เกี่ยวข้องกัน ความสัมพันธ์ และรายการทั้งหมดที่ข้าพเจ้าทราบ",
+   "ไม่มีเหตุการณ์หรือสถานการณ์ที่อาจเป็นเหตุให้เกิดข้อสงสัยอย่างมีนัยสำคัญต่อความสามารถในการดำเนินงานต่อเนื่องของบริษัท",
+   ...String(R.extra||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)];
+  const sg=String(R.signers||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);const signers=sg.length?sg:[C.g.signer||P_("ชื่อกรรมการผู้มีอำนาจลงนาม")];
+  return`${ltHead()}<p class="r">วันที่ ${hlPending(lDate(R.date||S.report.date,P_("วันที่ในหนังสือรับรอง (วันเดียวกับรายงานผู้สอบบัญชี)")))}</p><p><b>เรียน</b> ${hlPending(A.name)} ผู้สอบบัญชีรับอนุญาต</p>
+  <p class="i">หนังสือรับรองฉบับนี้ให้ไว้เพื่อประโยชน์ในการตรวจสอบงบการเงินของ${co} สำหรับปีสิ้นสุดวันที่ ${ed} เพื่อให้ท่านแสดงความเห็นว่างบการเงินแสดงโดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะหรือไม่ ข้าพเจ้าขอรับรองตามความรู้และความเชื่อของข้าพเจ้า หลังจากได้สอบถามผู้ที่เกี่ยวข้องตามที่เห็นว่าจำเป็นแล้ว ดังต่อไปนี้</p>
+  <ol>${items.map(t=>`<li>${hlPending(t)}</li>`).join("")}</ol>
+  <table class="sg"><tr>${signers.map((n,i)=>`<td><p>&nbsp;</p><p>..................................................</p><p>(${hlPending(n)})</p><p>กรรมการ</p></td>${i%2===1&&i<signers.length-1?"</tr><tr>":""}`).join("")}${signers.length%2?"<td></td>":""}</tr></table>`;}
+// ---- 3 ธนาคาร ----
+function ltBank(it){const C=confState(),G=C.g,A=ltAud(),co=ltCo(),ed=ltEd();const accs=(it.codes||[]).map(c=>S.tb.accounts.find(a=>a.code===c)).filter(Boolean);const aa=adjByAcct("cur");
+  return`${ltHead()}<p class="c b" style="font-size:18pt">หนังสือขอให้ธนาคารยืนยันยอดและข้อมูล</p><table class="sg" style="margin-top:0"><tr><td style="text-align:left">เลขที่อ้างอิง ${esc(it.ref||"")}</td><td style="text-align:right">วันที่ ${hlPending(lDate(G.sendDate,P_("วันที่ส่งหนังสือ")))}</td></tr></table>
+  <p><b>เรียน</b> ผู้จัดการ ${hlPending(it.bank||P_("ชื่อธนาคาร"))}${it.branch?` สาขา${esc(it.branch)}`:""}</p>
+  <p class="i">${co} เลขทะเบียนนิติบุคคล ${hlPending(G.regNo||P_("เลขทะเบียนนิติบุคคล"))} ขอความอนุเคราะห์ธนาคารโปรดให้ข้อมูล ณ วันที่ ${ed} เกี่ยวกับบัญชีเงินฝาก เงินเบิกเกินบัญชี เงินกู้ยืม วงเงินสินเชื่อ ภาระค้ำประกัน หลักประกัน และธุรกรรมอื่นทุกประเภทที่บริษัทมีกับธนาคารทุกสาขา หากไม่มีธุรกรรมประเภทใด โปรดระบุว่า "ไม่มี" และโปรดส่งข้อมูลโดยตรงถึงผู้สอบบัญชีของบริษัทตามรายละเอียดด้านล่าง เพื่อใช้ในการตรวจสอบงบการเงินของบริษัท</p>
+  <p>สถานะบัญชีที่ขอให้ยืนยัน: ${it.active!==false?"☑":"☐"} บัญชีที่ยังเปิดใช้อยู่ &nbsp; ${it.closed?"☑":"☐"} บัญชีที่ปิดระหว่างปี</p>
+  ${accs.length?`<p>บัญชีของบริษัทกับธนาคารตามบันทึกบัญชีของบริษัท</p><table class="bx"><tr><th>ชื่อบัญชี</th>${G.showBankAmt?"<th>ยอดตามบันทึกของบริษัท (บาท)</th>":""}</tr>${accs.map(a=>`<tr><td>${esc(a.name)}</td>${G.showBankAmt?`<td class="n">${fmt(a.cur+(aa[a.code]||0))}</td>`:""}</tr>`).join("")}</table>`:""}
+  <table class="bx"><tr><th colspan="2">รายละเอียดผู้สอบบัญชีที่ให้ส่งข้อมูล</th></tr><tr><td style="width:32%">ชื่อผู้สอบบัญชี</td><td>${hlPending(A.name)} (ผู้สอบบัญชีรับอนุญาต เลขทะเบียน ${hlPending(A.cpa)})</td></tr>
+  ${A.firm?`<tr><td>สำนักงาน</td><td>${esc(A.firm)}</td></tr>`:""}<tr><td>ที่อยู่</td><td>${hlPending(A.addr)}</td></tr><tr><td>โทรศัพท์ / อีเมล</td><td>${esc(A.phone||"-")} / ${esc(A.email||"-")}</td></tr>
+  <tr><td>ช่องทางส่งข้อมูล</td><td>${it.channel!=="email"?"☑":"☐"} ไปรษณีย์ &nbsp; ${it.channel==="email"?"☑":"☐"} อีเมล</td></tr></table>
+  <p class="i">บริษัทยินยอมให้ธนาคารเรียกเก็บค่าธรรมเนียมการให้ข้อมูลนี้โดยหักจากบัญชีเงินฝากของบริษัท เลขที่ ${hlPending(it.feeAcct||P_("เลขที่บัญชีสำหรับหักค่าธรรมเนียม"))}</p>
+  <table class="sg"><tr><td><p>ประทับตราบริษัท (ถ้ามี)</p></td><td>${ltSigner()}</td></tr></table>`;}
+// ---- 4 ลูกหนี้/เจ้าหนี้ ----
+function ltParty(it){const C=confState(),G=C.g,co=ltCo(),ed=ltEd(),ar=it.kind!=="เจ้าหนี้",amt=Math.abs(num(it.amount));
+  return`${ltHead()}<p class="c b" style="font-size:18pt">หนังสือขอยืนยันยอด</p><table class="sg" style="margin-top:0"><tr><td style="text-align:left">เลขที่อ้างอิง ${esc(it.ref||"")}</td><td style="text-align:right">วันที่ ${hlPending(lDate(G.sendDate,P_("วันที่ส่งหนังสือ")))}</td></tr></table>
+  <p><b>เรียน</b> ${hlPending(it.name||P_("ชื่อคู่ค้า"))}</p>${it.address?`<p>${esc(it.address)}</p>`:""}
+  <p class="i">ผู้สอบบัญชีของบริษัทกำลังตรวจสอบงบการเงินของ${co} สำหรับปีสิ้นสุดวันที่ ${ed} จึงขอความกรุณาท่านตรวจสอบยอดคงเหลือระหว่างท่านกับบริษัท ณ วันที่ ${ed} ตามบันทึกของบริษัทด้านล่าง แล้วกรอกส่วนตอบกลับและส่งถึงผู้สอบบัญชีโดยตรง ${ar?"หนังสือฉบับนี้ไม่ใช่การเรียกเก็บเงิน":"หนังสือฉบับนี้ไม่ใช่การขอให้ท่านชำระหรือเรียกเก็บเงิน"}</p>
+  <table class="bx"><tr><th>รายการตามบันทึกของบริษัท ณ วันที่ ${ed}</th><th style="width:30%">จำนวนเงิน (บาท)</th></tr><tr><td>${ar?"ยอดที่ท่านค้างชำระบริษัท":"ยอดที่บริษัทค้างชำระท่าน"}</td><td class="n">${it.amount!==""?fmt(amt):hlPending(P_("ยอดคงเหลือ"))}</td></tr></table>
+  ${ltReplyTo()}<table class="sg"><tr><td></td><td>${ltSigner()}</td></tr></table>
+  ${ltReply(`ข้าพเจ้าขอยืนยันยอดคงเหลือระหว่างข้าพเจ้ากับ${co} ณ วันที่ ${ed} ดังนี้`,it.amount!==""?`ยอดคงเหลือ ${fmt(amt)} บาท`:"")}`;}
+// ---- 5 กรรมการ ----
+function ltDir(it){const C=confState(),G=C.g,co=ltCo(),ed=ltEd();const items=it.items||[];
+  return`${ltHead()}<p class="c b" style="font-size:18pt">หนังสือขอยืนยันยอด</p><table class="sg" style="margin-top:0"><tr><td style="text-align:left">เลขที่อ้างอิง ${esc(it.ref||"")}</td><td style="text-align:right">วันที่ ${hlPending(lDate(G.sendDate,P_("วันที่ส่งหนังสือ")))}</td></tr></table>
+  <p><b>เรียน</b> ${hlPending(it.name||P_("ชื่อกรรมการ"))}</p>${it.address?`<p>${esc(it.address)}</p>`:""}
+  <p class="i">ผู้สอบบัญชีของบริษัทกำลังตรวจสอบงบการเงินของ${co} สำหรับปีสิ้นสุดวันที่ ${ed} จึงขอความกรุณาท่านตรวจสอบยอดคงเหลือระหว่างท่านกับบริษัท ณ วันที่ ${ed} ตามบันทึกของบริษัทด้านล่าง แล้วกรอกส่วนตอบกลับและส่งถึงผู้สอบบัญชีโดยตรง</p>
+  <table class="bx"><tr><th>รายการ</th><th style="width:28%">ลักษณะยอด</th><th style="width:24%">จำนวนเงิน (บาท)</th></tr>${items.length?items.map(x=>`<tr><td>${hlPending(x.desc||P_("รายการ"))}</td><td>${num(x.amount)>=0?"บริษัทเป็นเจ้าหนี้ท่าน":"บริษัทเป็นลูกหนี้ท่าน"}</td><td class="n">${fmt(Math.abs(num(x.amount)))}</td></tr>`).join(""):`<tr><td colspan="3">${hlPending(P_("รายการยอดคงเหลือกับกรรมการ"))}</td></tr>`}</table>
+  <p class="i">ยอดคงเหลือข้างต้นไม่มีการคิดดอกเบี้ยและไม่มีหลักประกัน เว้นแต่ระบุไว้ในตาราง</p>
+  ${ltReplyTo()}<table class="sg"><tr><td></td><td>${ltSigner()}</td></tr></table>
+  ${ltReply(`ข้าพเจ้าขอยืนยันยอดคงเหลือระหว่างข้าพเจ้ากับ${co} ณ วันที่ ${ed} ตามรายการข้างต้น ดังนี้`,"ตามรายการข้างต้นทุกรายการ")}`;}
+// ---- 6 ผู้ถือหุ้นไทย ----
+function ltSh(it){const C=confState(),G=C.g,co=ltCo(),ed=ltEd();
+  return`${ltHead()}<p class="c b" style="font-size:18pt">หนังสือขอยืนยันการถือหุ้น</p><table class="sg" style="margin-top:0"><tr><td style="text-align:left">เลขที่อ้างอิง ${esc(it.ref||"")}</td><td style="text-align:right">วันที่ ${hlPending(lDate(G.sendDate,P_("วันที่ส่งหนังสือ")))}</td></tr></table>
+  <p><b>เรียน</b> ${hlPending(it.name||P_("ชื่อผู้ถือหุ้น"))}</p>${it.address?`<p>${esc(it.address)}</p>`:""}
+  <p class="i">เพื่อประโยชน์ในการตรวจสอบงบการเงินของ${co} สำหรับปีสิ้นสุดวันที่ ${ed} และการตรวจสอบสัดส่วนการถือหุ้นของผู้ถือหุ้นสัญชาติไทย บริษัทขอความกรุณาท่านยืนยันข้อมูลการถือหุ้นของท่าน ณ วันที่ ${ed} ตามทะเบียนผู้ถือหุ้นของบริษัทด้านล่าง แล้วกรอกส่วนตอบกลับและส่งถึงผู้สอบบัญชีโดยตรง</p>
+  <table class="bx"><tr><th>จำนวนหุ้น</th><th>มูลค่าที่ตราไว้ต่อหุ้น (บาท)</th><th>ทุนที่ชำระแล้ว (บาท)</th></tr><tr><td class="n">${it.shares!==""?num(it.shares).toLocaleString():hlPending(P_("จำนวนหุ้น"))}</td><td class="n">${it.par!==""?fmt(num(it.par)):hlPending(P_("มูลค่าต่อหุ้น"))}</td><td class="n">${it.paid!==""?fmt(num(it.paid)):hlPending(P_("ทุนที่ชำระแล้ว"))}</td></tr></table>
+  ${ltReplyTo()}<table class="sg"><tr><td></td><td>${ltSigner()}</td></tr></table>
+  ${ltReply(`ข้าพเจ้าขอยืนยันข้อมูลการถือหุ้นใน${co} ณ วันที่ ${ed} ดังนี้ และขอรับรองว่าข้าพเจ้ามีสัญชาติไทย ถือหุ้นดังกล่าวด้วยเงินทุนของข้าพเจ้าเองและเพื่อประโยชน์ของข้าพเจ้าเอง มิได้ถือหุ้นแทนหรือในนามของบุคคลต่างด้าว`,"ตามจำนวนหุ้นข้างต้น")}`;}
+const CONF_LT={c_bank:ltBank,c_party:ltParty,c_dir:ltDir,c_sh:ltSh};
+function confLetters(kind,all){const C=confState();if(kind==="c_eng")return[ltEngage()];if(kind==="c_rep")return[ltRep()];const K=CONF_KINDS[kind];if(!K)return[];
+  const list=all?C[K.arr]:C[K.arr].filter(x=>x.id===confSel[kind]);return list.map(it=>CONF_LT[kind](it));}
+const CONF_FILE={c_eng:"หนังสือตอบรับงาน",c_rep:"หนังสือรับรองผู้บริหาร",c_bank:"หนังสือยืนยันยอดธนาคาร",c_party:"หนังสือยืนยันยอดลูกหนี้เจ้าหนี้",c_dir:"หนังสือยืนยันยอดกรรมการ",c_sh:"หนังสือยืนยันผู้ถือหุ้น"};
+function confWord(kind,all){const L=confLetters(kind,all);if(!L.length){banner("ยังไม่มีรายการให้ส่งออก","warn");return;}
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(CONF_FILE[kind])}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:56.7pt 56.7pt 56.7pt 70.9pt}div.WordSection1{page:WordSection1}body{font-family:"Angsana New";font-size:16pt}${LT_CSS}mark{background:#fff3a3}</style></head>
+<body><div class="WordSection1 lt">${L.join(PB)}</div></body></html>`;
+  const nm=(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-");download(`${CONF_FILE[kind]}-${nm}.doc`,"﻿"+html,"application/msword");}
+function confPrint(kind,all){const L=confLetters(kind,all);if(!L.length){banner("ยังไม่มีรายการให้พิมพ์","warn");return;}
+  $("#confPrintBody").innerHTML=L.map(h=>`<div class="lpage lt">${h}</div>`).join("");printView("#v-confprint");}
+// ---- ทะเบียนคุม ----
+function confRegRows(){const C=confState(),out=[];
+  for(const [kind,K] of Object.entries(CONF_KINDS))for(const it of C[K.arr]){const type=kind==="c_bank"?"ธนาคาร":kind==="c_party"?it.kind:kind==="c_dir"?"กรรมการ":"ผู้ถือหุ้น";
+    const name=kind==="c_bank"?[it.bank,it.branch&&("สาขา"+it.branch)].filter(Boolean).join(" "):it.name;out.push({kind,it,type,name,book:confBook(it,kind),unit:kind==="c_sh"?"หุ้น":"บาท"});}return out;}
+function confStatus(x){const it=x.it;if(!it.sent)return["ยังไม่ส่ง","#eef1f4","var(--muted)"];if(!it.replied)return["ส่งแล้ว รอตอบ","#fff3d6","var(--warn)"];
+  if(it.conf==="")return["ตอบแล้ว รอกรอกยอด","#fff3d6","var(--warn)"];return Math.abs(num(it.conf)-x.book)<0.005?["ตอบแล้ว ยอดตรง","#e3f4ea","var(--ok)"]:["ตอบแล้ว มีผลต่าง","#fde4e4","var(--bad)"];}
+function renderConfReg(){const rows=confRegRows();const sent=rows.filter(x=>x.it.sent).length,rep=rows.filter(x=>x.it.replied).length,diff=rows.filter(x=>confStatus(x)[0]==="ตอบแล้ว มีผลต่าง").length;
+  const card=(t,v,c="")=>`<div class="kpi">${t}<b class="${c}">${v}</b></div>`;
+  return`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">ทะเบียนคุมหนังสือยืนยันยอด ณ วันที่ ${esc(lDate(S.company.yearEnd,"[รอข้อมูล: วันสิ้นรอบบัญชี]"))}</h2><button id="cfRegX" type="button">ดาวน์โหลด Excel</button></div>
+   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0">${card("ทั้งหมด",rows.length)}${card("ส่งแล้ว",sent)}${card("ตอบกลับแล้ว",rep)}${card("ยังไม่ตอบ",sent-rep,sent-rep?"warn":"")}${card("มีผลต่าง",diff,diff?"bad":"")}</div>
+   ${rows.length?`<div class="scroll" style="max-height:none"><table><thead><tr><th>เลขที่</th><th>ประเภท</th><th>ชื่อ</th><th class="n">ยอดตามบัญชี</th><th>วันที่ส่ง</th><th>วันที่ตอบกลับ</th><th class="n">ยอดที่ยืนยัน</th><th class="n">ผลต่าง</th><th>สถานะ</th><th>หมายเหตุ / วิธีตรวจทดแทน</th></tr></thead><tbody>
+   ${rows.map(x=>{const st=confStatus(x),it=x.it,df=it.conf!==""?r2(num(it.conf)-x.book):null;return`<tr><td>${esc(it.ref||"")}</td><td>${esc(x.type)}</td><td>${hlPending(x.name||"[รอข้อมูล: ชื่อ]")}</td><td class="n">${x.unit==="หุ้น"?x.book.toLocaleString()+" หุ้น":fmt(x.book)}</td>
+    <td><input type="date" data-rg="${it.id}" data-f="sent" value="${esc(it.sent)}"></td><td><input type="date" data-rg="${it.id}" data-f="replied" value="${esc(it.replied)}"></td>
+    <td><input data-rg="${it.id}" data-f="conf" value="${esc(it.conf)}" style="width:120px;text-align:right" inputmode="decimal"></td><td class="n ${df?"bad":""}">${df==null?"":fmt(df)}</td>
+    <td><span class="badge" style="background:${st[1]};color:${st[2]}">${st[0]}</span></td><td><input data-rg="${it.id}" data-f="note" value="${esc(it.note)}" style="width:100%;min-width:180px"></td></tr>`;}).join("")}</tbody></table></div>`:'<p class="small">ยังไม่มีรายการ เพิ่มผู้รับหนังสือในหัวข้อยืนยันยอดแต่ละประเภทก่อน</p>'}
+   <p class="small">ยอดตามบัญชีของธนาคารคำนวณจาก TB หลังปรับปรุงของบัญชีที่เลือก · ลูกหนี้/เจ้าหนี้ใช้ยอดที่กรอกจากรายละเอียดรายตัว · กรรมการรวมทุกรายการในหนังสือ (ค่าสัมบูรณ์) · ผู้ถือหุ้นเป็นจำนวนหุ้น</p></div>`;}
+function confRegXlsx(){const rows=confRegRows();const aoa=[[S.company.name||""],[`ทะเบียนคุมหนังสือยืนยันยอด ณ วันที่ ${lDate(S.company.yearEnd,"")}`],[],["เลขที่","ประเภท","ชื่อ","ยอดตามบัญชี","หน่วย","วันที่ส่ง","วันที่ตอบกลับ","ยอดที่ยืนยัน","ผลต่าง","สถานะ","หมายเหตุ / วิธีตรวจทดแทน"]];
+  rows.forEach((x,i)=>{const r=aoa.length+1,it=x.it;aoa.push([it.ref||"",x.type,x.name||"",x.book,x.unit,it.sent?lDate(it.sent,""):"",it.replied?lDate(it.replied,""):"",it.conf===""?"":num(it.conf),it.conf===""?"":{f:`H${r}-D${r}`},confStatus(x)[0],it.note||""]);});
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:8},{wch:12},{wch:38},{wch:16},{wch:6},{wch:14},{wch:14},{wch:16},{wch:14},{wch:18},{wch:40}];
+  for(const k of Object.keys(ws))if(/^[DHI]\d+$/.test(k)&&+k.slice(1)>4)ws[k].z="#,##0.00;(#,##0.00);\"-\"";
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Confirmation control");
+  download(`ทะเบียนคุมยืนยันยอด-${(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-")}.xlsx`,XLSX.write(wb,{type:"array",bookType:"xlsx"}),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}
+// ---- สร้างรายการจาก TB ----
+function confBanksFromTB(){const C=confState(),m={};const lines=["เงินสดและรายการเทียบเท่าเงินสด","เงินฝากธนาคารที่มีภาระค้ำประกัน","เงินเบิกเกินบัญชีและเงินกู้ยืมระยะสั้นจากสถาบันการเงิน","เงินกู้ยืมระยะยาว","ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี"];
+  for(const a of S.tb.accounts){if(!lines.includes(S.mapping[a.code]))continue;const mt=String(a.name).match(/ธนาคาร\s+[^\-–(,]+/);if(!mt)continue;const b=mt[0].replace(/\s+$/,"");(m[b]=m[b]||[]).push(a.code);}
+  let n=0;for(const [b,codes] of Object.entries(m)){let it=C.banks.find(x=>x.bank===b);if(!it){it=confNew("c_bank");it.bank=b;C.banks.push(it);n++;}it.codes=[...new Set([...(it.codes||[]),...codes])];}
+  confRenumber("c_bank");return n;}
+function confDirsFromTB(){const C=confState(),aa=adjByAcct("cur");const accs=S.tb.accounts.filter(a=>/กรรมการ/.test(a.name)&&!(S.mapping[a.code]&&isPL(S.mapping[a.code]))&&Math.abs(a.cur+(aa[a.code]||0))>0.004);if(!accs.length)return 0;
+  const it=confNew("c_dir");it.items=accs.map(a=>({desc:a.name,amount:r2(a.cur+(aa[a.code]||0)),code:a.code}));C.dirs.push(it);confRenumber("c_dir");confSel.c_dir=it.id;return accs.length;}
+// ---- หน้าจอ ----
+function confField(o,k,lab,type="text",ph=""){const C=confState(),obj=o==="it"?null:C[o];return`<label>${lab}<input data-co="${o}" data-k="${k}" type="${type}" placeholder="${esc(ph)}" value="${esc(obj?obj[k]:"")}"></label>`;}
+function confCommon(){const C=confState(),R=S.report;return`<details class="cside"${C.g.sendDate&&C.g.signer?"":" open"}><summary>ข้อมูลทั่วไป (ใช้ทุกหนังสือ)</summary>
+  ${confField("g","sendDate","วันที่ส่งหนังสือ","date")}${confField("g","regNo","เลขทะเบียนนิติบุคคล","text","13 หลัก")}${confField("g","signer","ผู้ลงนามของบริษัท","text","เช่น นายสมชาย ใจดี")}${confField("g","signerTitle","ตำแหน่งผู้ลงนาม")}
+  <label>ชื่อผู้สอบบัญชี<input data-co="rp" data-k="auditor" value="${esc(R.auditor)}"></label><label>เลขทะเบียนผู้สอบบัญชี<input data-co="rp" data-k="cpa" value="${esc(R.cpa)}"></label><label>สำนักงาน<input data-co="rp" data-k="firm" value="${esc(R.firm)}"></label>
+  ${confField("g","audAddr","ที่อยู่ผู้สอบบัญชี (รับคำตอบ)")}${confField("g","audPhone","โทรศัพท์")}${confField("g","audEmail","อีเมล")}
+  <p class="small">ชื่อผู้สอบ เลขทะเบียน และสำนักงาน ใช้ร่วมกับหน้ารายงานผู้สอบ · ชื่อและที่อยู่บริษัทมาจากหน้าข้อมูลงาน</p></details>`;}
+function confItemPanel(kind){const C=confState(),K=CONF_KINDS[kind],list=C[K.arr];if(!list.find(x=>x.id===confSel[kind]))confSel[kind]=list[0]?list[0].id:null;const it=list.find(x=>x.id===confSel[kind]);
+  const f=(k,lab,type="text",ph="")=>`<label>${lab}<input data-co="it" data-k="${k}" type="${type}" placeholder="${esc(ph)}" value="${esc(it[k]??"")}"></label>`;
+  let h=`<div class="cside"><div class="row" style="justify-content:space-between"><b>รายชื่อ${K.who} (${list.length})</b><span><button type="button" id="cfAdd" style="padding:3px 10px">+ เพิ่ม</button>${kind==="c_bank"?' <button type="button" class="sec" id="cfFromTB" style="padding:3px 10px" title="จัดกลุ่มบัญชีเงินฝาก/เงินกู้ใน TB ตามชื่อธนาคารในชื่อบัญชี">สร้างจาก TB</button>':""}${kind==="c_dir"?' <button type="button" class="sec" id="cfFromTB" style="padding:3px 10px" title="ดึงบัญชีที่มีคำว่า กรรมการ ใน TB">ดึงจาก TB</button>':""}</span></div>
+   <div class="clist">${list.map(x=>`<div class="ci${x.id===confSel[kind]?" on":""}" data-sel="${x.id}"><span>${esc(x.ref||"")}</span> ${hlPending((kind==="c_bank"?x.bank:x.name)||"[รอข้อมูล: ชื่อ]")}<span class="small" style="float:right">${kind==="c_sh"?confBook(x,kind).toLocaleString()+" หุ้น":fmt(confBook(x,kind))}</span></div>`).join("")||'<p class="small">ยังไม่มีรายการ</p>'}</div>
+   ${kind==="c_party"?`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">วางหลายรายการจาก Excel</summary><textarea id="cfPaste" rows="4" style="width:100%" placeholder="ประเภท(ลูกหนี้/เจ้าหนี้) [Tab] ชื่อ [Tab] ยอด [Tab] ที่อยู่ — บรรทัดละราย"></textarea><button type="button" class="sec" id="cfPasteGo" style="padding:3px 10px">เพิ่มจากที่วาง</button></details>`:""}</div>`;
+  if(!it)return h;
+  h+=`<div class="cside"><div class="row" style="justify-content:space-between"><b>${esc(it.ref||"")} รายละเอียด</b><button type="button" class="danger" id="cfDel" style="padding:3px 10px">ลบ</button></div>`;
+  if(kind==="c_bank"){const cand=S.tb.accounts.filter(a=>["เงินสดและรายการเทียบเท่าเงินสด","เงินฝากธนาคารที่มีภาระค้ำประกัน","เงินเบิกเกินบัญชีและเงินกู้ยืมระยะสั้นจากสถาบันการเงิน","เงินกู้ยืมระยะยาว","ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี","เงินกู้ยืมระยะสั้น"].includes(S.mapping[a.code])||(it.codes||[]).includes(a.code));
+    h+=`${f("bank","ชื่อธนาคาร","text","เช่น ธนาคารกสิกรไทย จำกัด (มหาชน)")}${f("branch","สาขา")}${f("feeAcct","เลขที่บัญชีสำหรับหักค่าธรรมเนียม")}
+     <label>ช่องทางส่งข้อมูล<select data-co="it" data-k="channel"><option value="post" ${it.channel!=="email"?"selected":""}>ไปรษณีย์</option><option value="email" ${it.channel==="email"?"selected":""}>อีเมล</option></select></label>
+     <label class="chk"><input type="checkbox" data-co="it" data-k="active" ${it.active!==false?"checked":""}> ขอยืนยันบัญชีที่ยังเปิดใช้อยู่</label><label class="chk"><input type="checkbox" data-co="it" data-k="closed" ${it.closed?"checked":""}> ขอยืนยันบัญชีที่ปิดระหว่างปี</label>
+     <label class="chk"><input type="checkbox" data-co="g" data-k="showBankAmt" ${C.g.showBankAmt?"checked":""}> แสดงยอดตามบัญชีในหนังสือ (ทุกธนาคาร)</label>
+     <div class="small" style="margin-top:6px"><b>บัญชีใน TB ของธนาคารนี้</b> (ยอดรวม ${fmt(confBook(it,kind))})</div><div class="clist" style="max-height:180px">${cand.map(a=>`<label class="chk"><input type="checkbox" data-code="${esc(a.code)}" ${(it.codes||[]).includes(a.code)?"checked":""}> ${esc(a.code)} ${esc(a.name)}</label>`).join("")||'<p class="small">ไม่พบบัญชีเงินฝาก/เงินกู้ใน TB</p>'}</div>`;}
+  else if(kind==="c_party")h+=`<label>ประเภท<select data-co="it" data-k="kind"><option ${it.kind!=="เจ้าหนี้"?"selected":""}>ลูกหนี้</option><option ${it.kind==="เจ้าหนี้"?"selected":""}>เจ้าหนี้</option></select></label>${f("name","ชื่อ")}${f("address","ที่อยู่")}${f("amount","ยอดตามบัญชี (บาท)","text","จากรายละเอียดลูกหนี้/เจ้าหนี้รายตัว")}`;
+  else if(kind==="c_dir")h+=`${f("name","ชื่อกรรมการ")}${f("address","ที่อยู่")}<div class="small" style="margin-top:6px"><b>รายการยอดคงเหลือ</b> (ยอดบวก = บริษัทเป็นเจ้าหนี้ / ยอดลบ = บริษัทเป็นลูกหนี้)</div>
+     ${(it.items||[]).map((x,i)=>`<div class="row" style="gap:4px;margin:3px 0"><input data-di="${i}" data-k="desc" value="${esc(x.desc)}" placeholder="รายการ" style="flex:1"><input data-di="${i}" data-k="amount" value="${esc(x.amount)}" style="width:110px;text-align:right"><button type="button" class="danger" data-ddel="${i}" style="padding:2px 7px">×</button></div>`).join("")}
+     <button type="button" class="sec" id="cfDirAdd" style="padding:3px 10px">+ เพิ่มรายการ</button>`;
+  else h+=`${f("name","ชื่อผู้ถือหุ้น")}${f("address","ที่อยู่")}${f("shares","จำนวนหุ้น")}${f("par","มูลค่าที่ตราไว้ต่อหุ้น (บาท)")}${f("paid","ทุนที่ชำระแล้ว (บาท)")}`;
+  h+=`<div class="small" style="margin-top:8px"><b>ติดตามผล</b> (แสดงในทะเบียนคุมด้วย)</div>${f("sent","วันที่ส่ง","date")}${f("replied","วันที่ตอบกลับ","date")}${f("conf",kind==="c_sh"?"จำนวนหุ้นที่ยืนยัน":"ยอดที่ยืนยัน (บาท)")}${f("note","หมายเหตุ / วิธีตรวจทดแทน")}</div>`;
+  return h;}
+function confPreview(kind){const L=confLetters(kind,false);$("#cfPrev").innerHTML=L.length?L.map(h=>`<div class="lpage lt">${h}</div>`).join(""):'<div class="card small">เพิ่มผู้รับหนังสือในแถบด้านขวาก่อน</div>';}
+function renderConf(){const C=confState(),kind=curTab;
+  if(kind==="c_reg"){$("#confBody").innerHTML=renderConfReg();
+    $("#confBody").querySelectorAll("[data-rg]").forEach(el=>el.onchange=()=>{const x=confRegRows().find(r=>r.it.id===el.dataset.rg);if(x){x.it[el.dataset.f]=el.value.trim();renderConf();}});
+    $("#cfRegX").onclick=()=>{try{confRegXlsx();}catch(e){banner("สร้างไฟล์ Excel ไม่ได้: "+esc(e.message),"bad",0);}};return;}
+  const many=!!CONF_KINDS[kind];
+  let side=confCommon();
+  if(kind==="c_eng")side+=`<div class="cside"><b>หนังสือตอบรับงาน</b>${confField("e","date","วันที่ในหนังสือ","date")}${confField("e","to","เรียน","text","คณะกรรมการ")}${confField("e","fee","ค่าสอบบัญชี (บาท)","text","เช่น 60000")}
+    <label>ภาษีมูลค่าเพิ่ม<select data-co="e" data-k="vat"><option value="exclude" ${C.e.vat==="exclude"?"selected":""}>ยังไม่รวม VAT</option><option value="include" ${C.e.vat==="include"?"selected":""}>รวม VAT แล้ว</option><option value="none" ${C.e.vat==="none"?"selected":""}>ไม่ระบุ</option></select></label>
+    ${confField("e","pay","เงื่อนไขการชำระ")}<label>ข้อความเพิ่มเติม (ย่อหน้าละบรรทัด)<textarea data-co="e" data-k="extra" rows="3">${esc(C.e.extra)}</textarea></label></div>`;
+  if(kind==="c_rep")side+=`<div class="cside"><b>หนังสือรับรองผู้บริหาร</b>${confField("r","date","วันที่ (ปกติวันเดียวกับรายงานผู้สอบ)","date")}<label>ผู้ลงนาม (บรรทัดละคน ว่างไว้ = ใช้ผู้ลงนามของบริษัท)<textarea data-co="r" data-k="signers" rows="2">${esc(C.r.signers)}</textarea></label>
+    <label>คำรับรองเพิ่มเติม (ข้อละบรรทัด ต่อท้ายข้อมาตรฐาน)<textarea data-co="r" data-k="extra" rows="4">${esc(C.r.extra)}</textarea></label></div>`;
+  if(many)side+=confItemPanel(kind);
+  $("#confBody").innerHTML=`<div class="card noprint"><div class="row"><b>${esc(CONF_FILE[kind])}</b><span class="sp" style="flex:1"></span>
+    ${many?'<button type="button" id="cfW1" class="sec">Word (รายนี้)</button><button type="button" id="cfW">Word (ทุกราย)</button><button type="button" id="cfP1" class="sec">PDF (รายนี้)</button><button type="button" id="cfP" class="sec">PDF (ทุกราย)</button>':'<button type="button" id="cfW">ดาวน์โหลด Word</button><button type="button" id="cfP" class="sec">พิมพ์ / PDF</button>'}</div>
+    <p class="small" style="margin:4px 0 0">กรอกข้อมูลในแถบด้านขวา ตัวอย่างหนังสือด้านซ้ายจะเปลี่ยนตาม · ไฟล์ Word เปิดแก้ต่อได้ใน Microsoft Word · PDF: เลือกเครื่องพิมพ์ "บันทึกเป็น PDF" ขอบกระดาษ "ค่าเริ่มต้น" และปิด "ส่วนหัวและส่วนท้าย"</p></div>
+   <div class="cwrap"><div id="cfPrev" class="cprev"></div><div class="cpanel">${side}</div></div>`;
+  confPreview(kind);
+  const B=$("#confBody");
+  $("#cfW").onclick=()=>confWord(kind,true);$("#cfP").onclick=()=>confPrint(kind,true);if($("#cfW1")){$("#cfW1").onclick=()=>confWord(kind,false);$("#cfP1").onclick=()=>confPrint(kind,false);}
+  const K=CONF_KINDS[kind],cur=()=>K?C[K.arr].find(x=>x.id===confSel[kind]):null;
+  B.querySelectorAll("[data-co]").forEach(el=>{const ev=el.type==="checkbox"||el.tagName==="SELECT"||el.type==="date"?"change":"input";el.addEventListener(ev,()=>{const o=el.dataset.co,k=el.dataset.k,v=el.type==="checkbox"?el.checked:el.value;
+    const obj=o==="it"?cur():o==="rp"?S.report:C[o];if(!obj)return;obj[k]=v;if(o==="it"&&k==="kind")confRenumber(kind);
+    if(ev==="change"&&(o==="it"||o==="g"))renderConf();else confPreview(kind);});
+    if(el.dataset.co==="it"&&["name","bank","amount","shares"].includes(el.dataset.k))el.addEventListener("change",()=>renderConf());});
+  if(!K)return;
+  B.querySelectorAll("[data-sel]").forEach(d=>d.onclick=()=>{confSel[kind]=d.dataset.sel;renderConf();});
+  $("#cfAdd").onclick=()=>{const it=confNew(kind);C[K.arr].push(it);confSel[kind]=it.id;confRenumber(kind);renderConf();};
+  if($("#cfDel"))$("#cfDel").onclick=()=>{const it=cur();if(!it||!confirm(`ลบ ${it.ref} ออกจากรายการ?`))return;C[K.arr]=C[K.arr].filter(x=>x!==it);confRenumber(kind);renderConf();};
+  if($("#cfFromTB"))$("#cfFromTB").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้า TB ก่อน","warn");return;}const n=kind==="c_bank"?confBanksFromTB():confDirsFromTB();banner(n?(kind==="c_bank"?`เพิ่มธนาคาร ${n} แห่งจาก TB`:`ดึงบัญชีกรรมการ ${n} บัญชี ใส่ชื่อกรรมการแล้วแยกรายการตามคนได้`):"ไม่พบรายการใหม่ใน TB","ok");renderConf();};
+  if($("#cfPasteGo"))$("#cfPasteGo").onclick=()=>{let n=0;for(const ln of $("#cfPaste").value.split(/\r?\n/)){const p=ln.split("\t").map(x=>x.trim());if(p.length<2||!p.join(""))continue;const it=confNew("c_party");
+      if(/^(ลูกหนี้|เจ้าหนี้)$/.test(p[0])){it.kind=p[0];p.shift();}it.name=p[0]||"";it.amount=p[1]?String(num(p[1])):"";it.address=p[2]||"";C.parties.push(it);n++;}confRenumber("c_party");banner(`เพิ่ม ${n} รายการ`);renderConf();};
+  B.querySelectorAll("[data-code]").forEach(c=>c.onchange=()=>{const it=cur();const s=new Set(it.codes||[]);if(c.checked)s.add(c.dataset.code);else s.delete(c.dataset.code);it.codes=[...s];renderConf();});
+  B.querySelectorAll("[data-di]").forEach(el=>{el.addEventListener("input",()=>{const it=cur();it.items[+el.dataset.di][el.dataset.k]=el.dataset.k==="amount"?el.value:el.value;confPreview(kind);});el.addEventListener("change",()=>renderConf());});
+  B.querySelectorAll("[data-ddel]").forEach(b=>b.onclick=()=>{const it=cur();it.items.splice(+b.dataset.ddel,1);renderConf();});
+  if($("#cfDirAdd"))$("#cfDirAdd").onclick=()=>{const it=cur();it.items=it.items||[];it.items.push({desc:"",amount:""});renderConf();};
+}
+
 /* ---------------- print ---------------- */
 function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
 $("#btnPrintFS").onclick=()=>printView("#v-fs");
@@ -1383,7 +1619,7 @@ $("#btnXlsxFS").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้�
 
 /* ---------------- render ---------------- */
 function render(){renderCompany();renderUnmapped();
-  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab==="samp")renderSamp();}
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab.startsWith("c_"))renderConf();if(curTab==="samp")renderSamp();}
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
