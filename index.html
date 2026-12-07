@@ -208,7 +208,7 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
 <section class="view" id="v-plan"><div id="planBody"></div></section>
 <section class="view" id="v-planprint"><div id="planPrintBody"></div></section>
 <!-- Tax Cal / Confirm (รอกำหนดเนื้อหา) -->
-<section class="view" id="v-tax"><div class="card"><h2>Tax Cal</h2><p>หน้านี้เตรียมไว้สำหรับการคำนวณภาษีเงินได้นิติบุคคล ยังไม่มีเนื้อหา</p><p class="small">จะทำต่อเมื่อกำหนดขั้นตอนและแบบฟอร์มที่ต้องการแล้ว</p></div></section>
+<section class="view" id="v-tax"><div id="taxBody"></div></section>
 <section class="view" id="v-conf"><div id="confBody"></div></section>
 <section class="view" id="v-confprint"><div id="confPrintBody"></div></section>
 <!-- คู่มือ -->
@@ -222,11 +222,12 @@ dialog{border:1px solid var(--line);border-radius:10px;max-width:900px;width:95%
    <li><b>Leadsheet</b> ดูยอดรายบัญชีของแต่ละรายการในงบ (คลิกตัวเลขในงบการเงินเพื่อมาหน้านี้ได้)</li>
    <li><b>ROMM</b> ประเมินความเสี่ยงสืบเนื่องและการควบคุมรายรายการ Significant โปรแกรมแนะนำวิธีตรวจ</li>
    <li><b>Sampling</b> นำเข้า GL แล้วสุ่มตัวอย่างตามวิธีที่เลือก</li>
+   <li><b>Tax Cal</b> คำนวณภาษีเงินได้นิติบุคคลจากกำไรก่อนภาษี บวกกลับรายจ่ายต้องห้าม หักรายได้ยกเว้นและขาดทุนสะสม เลือกอัตรา SME หรือ 20% หักภาษีจ่ายล่วงหน้าและภาษีถูกหัก ณ ที่จ่าย เทียบกับ TB และเพิ่ม AJE ได้</li>
    <li><b>Confirm</b> หนังสือตอบรับงาน หนังสือรับรองผู้บริหาร หนังสือยืนยันยอด (ธนาคาร ลูกหนี้/เจ้าหนี้ กรรมการ ผู้ถือหุ้นไทย) กรอกข้อมูลในแถบด้านขวา ส่งออก Word หรือ PDF และติดตามผลใน "ทะเบียนคุม" (ส่งออก Excel)</li>
    <li><b>Summary</b> สรุปการวางแผน พิมพ์เป็น PDF ได้</li>
    <li><b>Financial Statement</b> งบการเงิน (พิมพ์ / Excel), หมายเหตุ และรายงานผู้สอบบัญชี เลือกภาษาไทย/อังกฤษได้</li>
   </ol>
-  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด · Tax Cal ยังไม่มีเนื้อหา</p></div></section>
+  <p class="small">บันทึกงานเป็นไฟล์ .json ด้วยปุ่ม "บันทึกงาน" ที่หัวเว็บ ข้อมูลทั้งหมดประมวลผลในเบราว์เซอร์ ไม่ส่งออกไปที่ใด </p></div></section>
 <!-- Sampling -->
 <section class="view" id="v-samp"><div id="sampBody"></div></section>
 </main>
@@ -1086,6 +1087,29 @@ function planSummaryHTML(){
 }
 function printPlan(){if(!S.tb.accounts.length){banner("นำเข้า TB ก่อน","warn");return;}
   $("#planPrintBody").innerHTML=`<div style="text-align:center;font-weight:700;line-height:1.6">${coName()}<br>สรุปการวางแผนงานสอบบัญชี<br>สำหรับปีสิ้นสุดวันที่ ${esc(thDate(S.company.yearEnd))}</div><hr>${planSummaryHTML()}`;printView("#v-planprint");}
+// Scoping: ตารางทบทวนรายหมวด ปีนี้ / ปรับปรุง Dr-Cr / Per Audit / ปีก่อน / เปลี่ยนแปลง / Quantitative (เกิน PM) / Qualitative (กำหนดเองพร้อมเหตุผล)
+const SCOPE_PRE={"สินทรัพย์หมุนเวียน":110,"สินทรัพย์ไม่หมุนเวียน":120,"หนี้สินหมุนเวียน":210,"หนี้สินไม่หมุนเวียน":220,"ส่วนของผู้ถือหุ้น":310,"รายได้":410,"ค่าใช้จ่าย":510};
+function scopeRows(){const C=compute(),M=materiality(),aa=adjDrCr("cur"),al=adjByLine("cur"),seen={};
+  return LINES.filter(l=>l.name!==RE_LINE).map(l=>{const n=l.name;seen[l.cat]=(seen[l.cat]||0)+1;const group=String(SCOPE_PRE[l.cat]*100+seen[l.cat]*10);
+    let dr=0,cr=0;for(const a of lineAccounts(n)){const d=aa[a.code];if(d){dr+=d.dr;cr+=d.cr;}}const lv=al[n]||0;if(lv>0)dr+=lv;else cr-=lv;
+    const L=C.lines.cur[n]||0,per=shown(n,L),bef=shown(n,L-dr+cr),py=shown(n,C.lines.py[n]||0),chg=r2(per-py),pct=Math.abs(py)>0.004?chg/Math.abs(py):null;
+    const s=lineSig(n,M.pm);return{n,group,bef,dr:r2(dr),cr:r2(cr),per,py,chg,pct,quant:s.auto,qual:s.man,sig:s.sig,reason:S.planning.sigReason[n]||""};});}
+function scopeCard(M,P){const rows=scopeRows(),need=rows.filter(r=>r.sig).length,yc=yLabel("cur"),yp=yLabel("py");
+  return`<div class="card" data-part="scope"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Scoping</h2>
+   <span>Materiality (OM) <b>${M.om!=null?fmt(M.om):"-"}</b> · PM <b>${M.pm!=null?fmt(M.pm):"-"}</b> · <span class="badge" style="background:#e3f4ea;color:var(--ok)">ต้องตรวจ ${need} หมวด</span> <button type="button" class="sec" id="scX">ดาวน์โหลด Excel</button></span></div>
+   ${M.pm==null?'<div class="msg warn">ยังไม่ได้กำหนด Materiality ไปที่หัวข้อ Materiality ก่อน · Quantitative จะยังไม่คำนวณ</div>':""}
+   <p class="small">Quantitative = ยอด Per Audit (ค่าสัมบูรณ์) เกิน PM · Qualitative = ติ๊กเองพร้อมเหตุผล (กรอกเหตุผลก่อนติ๊ก) · ผล "ต้องตรวจ" เมื่อเข้าเงื่อนไขใดเงื่อนไขหนึ่ง · ใช้ตรวจทาน (Recheck) ยอดตามงบกับ TB และรายการปรับปรุง</p>
+   <div class="scroll" style="max-height:620px"><table><thead><tr><th>Group</th><th>ชื่อหมวด</th><th class="n">${esc(yc)}</th><th class="n">Adj Dr</th><th class="n">Adj Cr</th><th class="n">Per Audit</th><th class="n">${esc(yp)}</th><th class="n">เปลี่ยนแปลง</th><th class="n">%</th><th>Quantitative</th><th>Qualitative</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr${r.sig?' style="background:#f3faf5"':""}><td>${r.group}</td><td>${esc(r.n)}</td><td class="n">${fmt(r.bef)}</td><td class="n">${r.dr?fmt(r.dr):"-"}</td><td class="n">${r.cr?fmt(r.cr):"-"}</td><td class="n"><b>${fmt(r.per)}</b></td><td class="n">${fmt(r.py)}</td><td class="n">${fmt(r.chg)}</td><td class="n">${r.pct==null?"-":(r.pct*100).toFixed(2)+"%"}</td>
+    <td>${M.pm==null?"-":r.quant?'<span class="badge" style="background:#e3f4ea;color:var(--ok)">Yes</span>':'<span class="badge">No</span>'}</td><td><label style="flex-direction:row;align-items:center;gap:4px;color:inherit"><input type="checkbox" data-sig="${esc(r.n)}" ${r.qual?"checked":""}> ${r.qual?"Yes":"No"}</label></td>
+    <td><input data-sigr="${esc(r.n)}" value="${esc(r.reason)}" style="width:100%;min-width:160px"></td><td>${r.sig?'<b class="ok">ต้องตรวจ</b>':'<span class="small">ไม่ต้องตรวจ</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;}
+function scopeXlsx(){const rows=scopeRows(),M=materiality(),yc=yLabel("cur"),yp=yLabel("py");
+  const aoa=[[S.company.name||""],["Scoping (ทบทวนรายหมวด)"],[`Materiality (OM) ${M.om!=null?fmt(M.om):"-"} · PM ${M.pm!=null?fmt(M.pm):"-"}`],["Group","ชื่อหมวด",yc,"Adj Dr","Adj Cr","Per Audit",yp,"เปลี่ยนแปลง","%","Quantitative","Qualitative","เหตุผลเชิงคุณภาพ","ผล"]];
+  rows.forEach(r=>{const i=aoa.length+1;aoa.push([r.group,r.n,r.bef,r.dr,r.cr,{f:`C${i}+D${i}-E${i}`,v:r.per},r.py,{f:`F${i}-G${i}`,v:r.chg},r.pct==null?"":{f:`IF(G${i}=0,"",H${i}/ABS(G${i}))`,v:r.pct},M.pm==null?"":(r.quant?"Yes":"No"),r.qual?"Yes":"No",r.reason,r.sig?"ต้องตรวจ":"ไม่ต้องตรวจ"]);});
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:8},{wch:44},...Array(6).fill({wch:16}),{wch:9},{wch:12},{wch:11},{wch:36},{wch:12}];
+  for(const k of Object.keys(ws)){if(+k.replace(/^[A-Z]+/,"")<=4)continue;if(/^[C-H]\d+$/.test(k))ws[k].z="#,##0.00;(#,##0.00);\"-\"";if(/^I\d+$/.test(k))ws[k].z="0.00%";}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Scoping");
+  download(`Scoping-${(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-")}-${yc}.xlsx`,XLSX.write(wb,{type:"array",bookType:"xlsx"}),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}
 function renderPlan(){
   if(!S.tb.accounts.length){$("#planBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';return;}
   const P=S.planning,B=benchmarks(),M=materiality();
@@ -1098,8 +1122,7 @@ function renderPlan(){
    ${P.benchmark&&(B[P.benchmark]||0)<=0?`<div class="msg warn">Benchmark ที่เลือกติดลบหรือเป็นศูนย์ (${fmt(B[P.benchmark])}) โปรแกรมคำนวณด้วยค่าสัมบูรณ์ ควรพิจารณาว่าเหมาะสมหรือไม่</div>`:""}
    <div class="grid2" style="margin-top:10px"><div class="kpi">OM<b id="kOM">${M.om!=null?fmt(M.om):"-"}</b></div><div class="kpi">PM<b id="kPM">${M.pm!=null?fmt(M.pm):"-"}</b></div><div class="kpi">CTT<b id="kCTT">${M.ctt!=null?fmt(M.ctt):"-"}</b></div></div></div>`;
   const items=[...LINES.map(l=>l.name)].filter(n=>n!==RE_LINE);
-  h+=`<div class="card" data-part="scope"><h2>Scoping (เทียบ PM)</h2>${M.pm==null?'<div class="msg warn">ยังไม่ได้กำหนด Materiality ไปที่หัวข้อ Materiality ก่อน</div>':""}<div class="scroll"><table><thead><tr><th>รายการในงบ</th><th class="n">ยอด ${esc(yLabel("cur"))}</th><th>เกิน PM</th><th>Significant (กำหนดเอง)</th><th>เหตุผลเชิงคุณภาพ</th><th>ผล</th></tr></thead><tbody>${items.map(n=>{const s=lineSig(n,M.pm);
-    return`<tr><td>${esc(n)}</td><td class="n">${fmt(s.v)}</td><td>${s.auto?'<span class="bad">เกิน</span>':"-"}</td><td><input type="checkbox" data-sig="${esc(n)}" ${s.man?"checked":""}></td><td><input data-sigr="${esc(n)}" value="${esc(P.sigReason[n]||"")}" style="width:100%"></td><td>${s.sig?'<b>Significant</b>':""}</td></tr>`;}).join("")}</tbody></table></div></div>`;
+  h+=scopeCard(M,P);
   const sigs=items.filter(n=>lineSig(n,M.pm).sig);
   h+=`<div class="card" data-part="romm"><h2>ROMM (เฉพาะรายการ Significant)</h2>${sigs.length?sigs.map(n=>{const R=rommOf(n);const rev=isRevenue(n);
     return`<h3 style="font-size:14px;margin:12px 0 4px">${esc(n)}${rev?' <span class="badge">ข้อสันนิษฐานความเสี่ยงการรับรู้รายได้</span>':""}</h3><table><tr><th>Assertion</th><th>ความเสี่ยงสืบเนื่อง</th><th>ความเสี่ยงการควบคุม</th><th>ROMM</th><th>วิธีตรวจ</th></tr>${ASSERTIONS.map(a=>{const r=R[a];
@@ -1110,6 +1133,7 @@ function renderPlan(){
   $("#planBody").innerHTML=h;
   const part=PLAN_PARTS.includes(curTab)?curTab:"mat";$("#planBody").querySelectorAll("[data-part]").forEach(c=>c.style.display=c.dataset.part===part?"":"none");
   $("#pPrint").onclick=printPlan;
+  if($("#scX"))$("#scX").onclick=()=>{try{scopeXlsx();}catch(e){banner("สร้างไฟล์ Excel ไม่ได้: "+esc(e.message),"bad",0);}};
   document.querySelectorAll('input[name=bm]').forEach(r=>r.onchange=()=>{P.benchmark=r.value;renderPlan();});
   $("#pPct").onchange=()=>{P.pct=$("#pPct").value.trim();renderPlan();};
   $("#pPm").onchange=()=>{P.pmPct=num($("#pPm").value);renderPlan();};$("#pCtt").onchange=()=>{P.cttPct=num($("#pCtt").value);renderPlan();};
@@ -1610,6 +1634,90 @@ function renderConf(){const C=confState(),kind=curTab;
   if($("#cfDirAdd"))$("#cfDirAdd").onclick=()=>{const it=cur();it.items=it.items||[];it.items.push({desc:"",amount:""});renderConf();};
 }
 
+/* ---------------- Tax Cal: ภาษีเงินได้นิติบุคคล (ภ.ง.ด.50) จากกำไรก่อนภาษีใน TB หลังปรับปรุง ---------------- */
+// อัตรา SME: ทุนชำระแล้วไม่เกิน 5 ล้านบาท และรายได้จากการขายสินค้าหรือให้บริการไม่เกิน 30 ล้านบาท → 300,000 แรกยกเว้น, ถึง 3 ล้าน 15%, ส่วนเกิน 20%
+function taxState(){S.tax=Object.assign({items:[],exempt:[],lossCF:"",rate:"auto",prepaid:null,wht:null,expCode:"",payCode:""},S.tax||{});return S.tax;}
+function taxAcctBal(re){const aa=adjByAcct("cur");return S.tb.accounts.filter(a=>re.test(a.name)).map(a=>({a,v:r2(a.cur+(aa[a.code]||0))}));}
+function taxSme(cap,salesRev){return cap<=5e6&&salesRev<=30e6;}
+function taxOnProfit(p,sme){if(p<=0)return 0;if(!sme)return r2(p*0.2);return r2(Math.max(0,Math.min(p,3e6)-3e5)*0.15+Math.max(0,p-3e6)*0.2);}
+function taxCalc(){const T=taxState(),C=compute(),L=C.lines.cur,st=C.st.cur;
+  const salesRev=-((L["รายได้จากการขาย"]||0)+(L["รายได้จากการให้บริการ"]||0)),cap=st.cap,pbt=r2(st.pbt);
+  const add=r2(T.items.reduce((t,x)=>t+num(x.amount),0)),less=r2(T.exempt.reduce((t,x)=>t+num(x.amount),0));
+  const beforeLoss=r2(pbt+add-less),lossUsed=beforeLoss>0?Math.min(beforeLoss,Math.max(0,num(T.lossCF))):0,taxable=r2(beforeLoss-lossUsed);
+  const smeAuto=taxSme(cap,salesRev),sme=T.rate==="auto"?smeAuto:T.rate==="sme";const tax=taxOnProfit(taxable,sme);
+  const pre=taxAcctBal(/ภ\.?\s*ง\.?\s*ด\.?\s*51|ภาษีเงินได้นิติบุคคลจ่ายล่วงหน้า/),wht=taxAcctBal(/ถูกหัก\s*ณ\s*ที่จ่าย/);
+  const preV=T.prepaid!=null&&T.prepaid!==""?num(T.prepaid):r2(pre.reduce((t,x)=>t+x.v,0)),whtV=T.wht!=null&&T.wht!==""?num(T.wht):r2(wht.reduce((t,x)=>t+x.v,0));
+  const payable=r2(tax-preV-whtV),tbTax=r2(L["ภาษีเงินได้"]||0);
+  return{pbt,add,less,beforeLoss,lossUsed,taxable,sme,smeAuto,salesRev,cap,tax,pre,wht,preV,whtV,payable,tbTax,diff:r2(tax-tbTax),rev:st.rev};}
+// รายการที่มักต้องบวกกลับ: ดึงจากชื่อบัญชีใน TB ให้ผู้ใช้ตรวจและแก้จำนวน
+function taxSuggest(){const T=taxState(),R=taxCalc(),aa=adjByAcct("cur"),bal=a=>r2(a.cur+(aa[a.code]||0)),have=new Set(T.items.map(x=>x.code).filter(Boolean));let n=0;
+  const push=(a,amount,why)=>{if(have.has(a.code)||Math.abs(amount)<0.005)return;T.items.push({code:a.code,desc:a.name,amount:String(r2(amount)),why});n++;};
+  for(const a of S.tb.accounts){const v=bal(a);if(v<=0)continue;
+    if(/เบี้ยปรับ|เงินเพิ่ม/.test(a.name))push(a,v,"เบี้ยปรับและเงินเพิ่มภาษี มาตรา 65 ตรี (6)");
+    else if(/หนี้สงสัยจะสูญ/.test(a.name)&&!/ค่าเผื่อ/.test(a.name))push(a,v,"ค่าเผื่อหนี้สงสัยจะสูญ มาตรา 65 ตรี (1)");
+    else if(/ขาดทุนจากสินค้าล้าสมัย|ค่าเผื่อสินค้า/.test(a.name))push(a,v,"ค่าเผื่อมูลค่าสินค้าลดลง มาตรา 65 ตรี (1)");
+    else if(/ภาษีเงินได้นิติบุคคล/.test(a.name)&&S.mapping[a.code]!=="ภาษีเงินได้"&&isPL(S.mapping[a.code]||""))push(a,v,"ภาษีเงินได้ มาตรา 65 ตรี (6)");
+    else if(/เงินบริจาค/.test(a.name)){const lim=Math.max(0,(R.pbt+v)*0.02);push(a,Math.max(0,v-lim),`เงินบริจาคส่วนเกิน 2% ของกำไรสุทธิ (จำกัด ${fmt(lim)}) มาตรา 65 ตรี (3)`);}
+    else if(/ค่ารับรอง/.test(a.name)){const lim=Math.min(1e7,Math.max(R.rev,R.cap)*0.003);push(a,Math.max(0,v-lim),`ค่ารับรองส่วนเกิน 0.3% ของรายได้หรือทุนชำระแล้ว (จำกัด ${fmt(lim)}) มาตรา 65 ตรี (4)`);}}
+  return n;}
+function renderTax(){const B=$("#taxBody");if(!S.tb.accounts.length){B.innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';return;}
+  const T=taxState(),R=taxCalc(),yc=yLabel("cur");
+  const row=(lab,v,cls="",note="")=>`<tr class="${cls}"><td>${lab}${note?` <span class="small">${note}</span>`:""}</td><td class="n">${fmt(v)}</td></tr>`;
+  const list=(arr,key)=>arr.map((x,i)=>`<tr><td><input data-tx="${key}" data-i="${i}" data-k="desc" value="${esc(x.desc)}" style="width:100%">${x.why?`<div class="small">${esc(x.why)}</div>`:""}</td><td style="width:150px"><input data-tx="${key}" data-i="${i}" data-k="amount" value="${esc(x.amount)}" style="width:100%;text-align:right" inputmode="decimal"></td><td style="width:30px"><button type="button" class="danger" data-txdel="${key}" data-i="${i}" style="padding:2px 7px">×</button></td></tr>`).join("");
+  const accOpts=(sel,pred)=>`<option value="">— เลือก —</option>${S.tb.accounts.filter(pred).map(a=>`<option value="${esc(a.code)}" ${a.code===sel?"selected":""}>${esc(a.code)} ${esc(a.name)}</option>`).join("")}`;
+  if(!T.expCode){const a=S.tb.accounts.find(a=>S.mapping[a.code]==="ภาษีเงินได้");if(a)T.expCode=a.code;}
+  if(!T.payCode){const a=S.tb.accounts.find(a=>/ภาษีเงินได้.*ค้างจ่าย/.test(a.name));if(a)T.payCode=a.code;}
+  const ajeAmt=R.diff,canAje=Math.abs(ajeAmt)>=0.005&&T.expCode&&T.payCode;
+  B.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">คำนวณภาษีเงินได้นิติบุคคล ปี ${esc(yc)}</h2><button type="button" id="txX">ดาวน์โหลด Excel</button></div>
+   <p class="small">เริ่มจากกำไร (ขาดทุน) ก่อนภาษีเงินได้ในงบกำไรขาดทุน (TB หลังปรับปรุง) · บวกกลับรายจ่ายต้องห้าม หักรายได้ที่ได้รับยกเว้นและขาดทุนสะสมยกมา (ไม่เกิน 5 ปี) · ตัวเลขเป็นการคำนวณเบื้องต้น ควรตรวจกับแบบ ภ.ง.ด.50 ที่ยื่นจริง</p>
+   <div class="grid2" style="align-items:start"><div><table>
+    ${row("กำไร (ขาดทุน) ก่อนภาษีเงินได้ ตามงบ",R.pbt,"bold")}${row("บวก รายจ่ายที่ไม่ให้ถือเป็นรายจ่าย",R.add)}${row("หัก รายได้ที่ได้รับยกเว้น / หักได้เพิ่ม",-R.less)}
+    ${row("กำไร (ขาดทุน) ก่อนหักขาดทุนสะสม",R.beforeLoss,"bold")}${row("หัก ขาดทุนสะสมยกมาที่ใช้",-R.lossUsed)}${row("กำไรสุทธิทางภาษี",R.taxable,"bold")}
+    ${row(`ภาษีเงินได้ (${R.sme?"อัตรา SME ขั้นบันได":"อัตรา 20%"})`,R.tax,"bold")}${row("หัก ภาษีที่ชำระล่วงหน้า (ภ.ง.ด.51)",-R.preV)}${row("หัก ภาษีที่ถูกหัก ณ ที่จ่าย",-R.whtV)}
+    ${row(R.payable>=0?"ภาษีที่ต้องชำระเพิ่ม":"ภาษีที่ชำระไว้เกิน (ขอคืนได้)",Math.abs(R.payable),"grand")}</table>
+    <div class="msg ${Math.abs(R.diff)<0.005?"ok":"warn"}" style="margin-top:10px">ภาษีเงินได้ใน TB หลังปรับปรุง ${fmt(R.tbTax)} · ที่คำนวณได้ ${fmt(R.tax)} · ${Math.abs(R.diff)<0.005?"✓ ตรงกัน":`ผลต่าง ${fmt(R.diff)} ควรบันทึกปรับปรุง`}</div>
+    ${Math.abs(R.diff)>=0.005?`<div class="card" style="margin:8px 0 0;padding:10px"><b>เสนอรายการปรับปรุง (AJE)</b>
+     <div class="grid2"><label>บัญชีภาษีเงินได้ (ค่าใช้จ่าย)<select id="txExp">${accOpts(T.expCode,a=>isPL(S.mapping[a.code]||"")||a.code===T.expCode)}</select></label>
+     <label>บัญชีภาษีเงินได้ค้างจ่าย<select id="txPay">${accOpts(T.payCode,a=>!isPL(S.mapping[a.code]||""))}</select></label></div>
+     <p class="small" style="margin:6px 0">${ajeAmt>0?`Dr ภาษีเงินได้ ${fmt(ajeAmt)} / Cr ภาษีเงินได้ค้างจ่าย ${fmt(ajeAmt)}`:`Dr ภาษีเงินได้ค้างจ่าย ${fmt(-ajeAmt)} / Cr ภาษีเงินได้ ${fmt(-ajeAmt)}`}</p>
+     <button type="button" id="txAje" ${canAje?"":"disabled"}>เพิ่มเป็น AJE</button> <span class="small">เพิ่มแล้วดู/แก้ได้ที่ Adjust Items</span></div>`:""}</div>
+   <div><div class="cside"><b>อัตราภาษี</b><label>เลือกอัตรา<select id="txRate"><option value="auto" ${T.rate==="auto"?"selected":""}>อัตโนมัติ (${R.smeAuto?"เข้าเงื่อนไข SME":"ไม่เข้าเงื่อนไข SME"})</option><option value="sme" ${T.rate==="sme"?"selected":""}>SME ขั้นบันได</option><option value="std" ${T.rate==="std"?"selected":""}>ปกติ 20%</option></select></label>
+     <p class="small" style="margin:4px 0">ทุนชำระแล้ว ${fmt(R.cap)} (ไม่เกิน 5 ล้าน: ${R.cap<=5e6?"✓":"✗"}) · รายได้จากการขาย/บริการ ${fmt(R.salesRev)} (ไม่เกิน 30 ล้าน: ${R.salesRev<=30e6?"✓":"✗"})</p></div>
+    <div class="cside"><b>เครดิตภาษี</b><label>ภาษีที่ชำระล่วงหน้า ภ.ง.ด.51 (ว่าง = ใช้ยอดจาก TB ${fmt(R.pre.reduce((t,x)=>t+x.v,0))})<input id="txPre" value="${esc(T.prepaid??"")}" inputmode="decimal"></label>
+     <label>ภาษีถูกหัก ณ ที่จ่าย (ว่าง = ใช้ยอดจาก TB ${fmt(R.wht.reduce((t,x)=>t+x.v,0))})<input id="txWht" value="${esc(T.wht??"")}" inputmode="decimal"></label>
+     <label>ขาดทุนสะสมยกมาที่ยังใช้ได้ (ไม่เกิน 5 ปี)<input id="txLoss" value="${esc(T.lossCF)}" inputmode="decimal"></label></div></div></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">รายจ่ายที่ไม่ให้ถือเป็นรายจ่าย (บวกกลับ) รวม ${fmt(R.add)}</h2><span><button type="button" class="sec" id="txSug" title="ดูจากชื่อบัญชีใน TB เช่น เบี้ยปรับ เงินเพิ่ม ค่าเผื่อ เงินบริจาค ค่ารับรอง">ดึงรายการที่น่าจะต้องบวกกลับจาก TB</button> <button type="button" id="txAddI">+ เพิ่มรายการ</button></span></div>
+   ${T.items.length?`<table>${list(T.items,"items")}</table>`:'<p class="small">ยังไม่มีรายการ</p>'}<p class="small">ตัวอย่าง: ค่าเผื่อหนี้สงสัยจะสูญ ค่าเผื่อมูลค่าสินค้าลดลง เบี้ยปรับเงินเพิ่ม เงินบริจาคและค่ารับรองส่วนที่เกินเกณฑ์ รายจ่ายที่ไม่มีผู้รับ ค่าเสื่อมราคาส่วนที่เกินอัตราทางภาษี ภาษีซื้อที่ขอคืนไม่ได้ซึ่งไม่ให้ถือเป็นรายจ่าย</p></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">รายได้ที่ได้รับยกเว้น / รายจ่ายที่หักได้เพิ่ม รวม ${fmt(R.less)}</h2><button type="button" id="txAddE">+ เพิ่มรายการ</button></div>
+   ${T.exempt.length?`<table>${list(T.exempt,"exempt")}</table>`:'<p class="small">ยังไม่มีรายการ เช่น เงินปันผลที่ได้รับยกเว้น รายจ่ายที่หักได้ 2 เท่า</p>'}</div>`;
+  const re=()=>renderTax();
+  B.querySelectorAll("[data-tx]").forEach(el=>el.onchange=()=>{T[el.dataset.tx][+el.dataset.i][el.dataset.k]=el.value.trim();re();});
+  B.querySelectorAll("[data-txdel]").forEach(b=>b.onclick=()=>{T[b.dataset.txdel].splice(+b.dataset.i,1);re();});
+  $("#txAddI").onclick=()=>{T.items.push({desc:"",amount:""});re();};$("#txAddE").onclick=()=>{T.exempt.push({desc:"",amount:""});re();};
+  $("#txSug").onclick=()=>{const n=taxSuggest();banner(n?`เพิ่ม ${n} รายการจาก TB ตรวจจำนวนก่อนใช้`:"ไม่พบรายการใหม่ใน TB",n?"ok":"warn");re();};
+  $("#txRate").onchange=e=>{T.rate=e.target.value;re();};
+  $("#txPre").onchange=e=>{T.prepaid=e.target.value.trim()===""?null:e.target.value.trim();re();};$("#txWht").onchange=e=>{T.wht=e.target.value.trim()===""?null:e.target.value.trim();re();};
+  $("#txLoss").onchange=e=>{T.lossCF=e.target.value.trim();re();};
+  if($("#txExp")){$("#txExp").onchange=e=>{T.expCode=e.target.value;re();};$("#txPay").onchange=e=>{T.payCode=e.target.value;re();};}
+  if($("#txAje"))$("#txAje").onclick=()=>{const v=r2(R.diff);const lines=v>0?[{code:T.expCode,dr:v,cr:0},{code:T.payCode,dr:0,cr:v}]:[{code:T.payCode,dr:-v,cr:0},{code:T.expCode,dr:0,cr:-v}];
+    const no="AJE-TAX"+(S.adj.filter(e=>String(e.no).startsWith("AJE-TAX")).length+1);try{addAdj({no,type:"AJE",year:"cur",desc:`ปรับปรุงภาษีเงินได้ตามที่คำนวณ ${fmt(R.tax)}`,lines});banner(`เพิ่ม ${no} แล้ว`);}catch(e){banner(esc(e.message),"bad");}};
+  $("#txX").onclick=()=>{try{taxXlsx();}catch(e){banner("สร้างไฟล์ Excel ไม่ได้: "+esc(e.message),"bad",0);}};
+}
+function taxXlsx(){const T=taxState(),R=taxCalc(),aoa=[[S.company.name||""],[`การคำนวณภาษีเงินได้นิติบุคคล สำหรับปีสิ้นสุดวันที่ ${lDate(S.company.yearEnd,"")}`],[],["รายการ","จำนวนเงิน (บาท)"]];
+  const r0=aoa.length+1;aoa.push(["กำไร (ขาดทุน) ก่อนภาษีเงินได้ ตามงบ",R.pbt]);
+  aoa.push(["บวก รายจ่ายที่ไม่ให้ถือเป็นรายจ่าย"]);const a1=aoa.length+1;for(const x of T.items)aoa.push(["   "+(x.desc||""),num(x.amount)]);const a2=aoa.length;
+  aoa.push(["หัก รายได้ที่ได้รับยกเว้น / หักได้เพิ่ม"]);const e1=aoa.length+1;for(const x of T.exempt)aoa.push(["   "+(x.desc||""),num(x.amount)]);const e2=aoa.length;
+  const sum=(a,b)=>b>=a?`SUM(B${a}:B${b})`:"0";
+  aoa.push(["กำไร (ขาดทุน) ก่อนหักขาดทุนสะสม",{f:`B${r0}+${sum(a1,a2)}-${sum(e1,e2)}`}]);const rB=aoa.length;
+  aoa.push(["หัก ขาดทุนสะสมยกมาที่ใช้",R.lossUsed]);const rL=aoa.length;
+  aoa.push(["กำไรสุทธิทางภาษี",{f:`B${rB}-B${rL}`}]);const rT=aoa.length;
+  aoa.push([`ภาษีเงินได้ (${R.sme?"อัตรา SME ขั้นบันได":"อัตรา 20%"})`,{f:R.sme?`ROUND(MAX(0,MIN(B${rT},3000000)-300000)*15%+MAX(0,B${rT}-3000000)*20%,2)`:`ROUND(MAX(0,B${rT})*20%,2)`}]);const rX=aoa.length;
+  aoa.push(["หัก ภาษีที่ชำระล่วงหน้า (ภ.ง.ด.51)",R.preV]);aoa.push(["หัก ภาษีที่ถูกหัก ณ ที่จ่าย",R.whtV]);
+  aoa.push(["ภาษีที่ต้องชำระเพิ่ม (ขอคืน)",{f:`B${rX}-B${rX+1}-B${rX+2}`}]);aoa.push([]);aoa.push(["ภาษีเงินได้ใน TB หลังปรับปรุง",R.tbTax]);aoa.push(["ผลต่าง (ควรปรับปรุง)",{f:`B${rX}-B${aoa.length}`}]);
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:60},{wch:18}];for(const k of Object.keys(ws))if(/^B\d+$/.test(k)&&+k.slice(1)>4)ws[k].z="#,##0.00;(#,##0.00);\"-\"";
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tax");
+  download(`ภาษีเงินได้-${(S.company.name||"audit").replace(/[\\/:*?"<>|\s]+/g,"-")}-${yLabel("cur")}.xlsx`,XLSX.write(wb,{type:"array",bookType:"xlsx"}),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}
+
 /* ---------------- print ---------------- */
 function printView(id){document.querySelectorAll("section.view").forEach(s=>s.classList.remove("print"));$(id).classList.add("print");window.print();}
 $("#btnPrintFS").onclick=()=>printView("#v-fs");
@@ -1619,12 +1727,12 @@ $("#btnXlsxFS").onclick=()=>{if(!S.tb.accounts.length){banner("นำเข้�
 
 /* ---------------- render ---------------- */
 function render(){renderCompany();renderUnmapped();
-  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab.startsWith("c_"))renderConf();if(curTab==="samp")renderSamp();}
+  if(curTab==="tb")renderTB();if(curTab==="adj")renderAdj();if(curTab==="lead")renderLead();if(curTab==="fs")renderFS();if(curTab==="notes")renderNotes();if(curTab==="report")renderReport();if(PLAN_PARTS.includes(curTab))renderPlan();if(curTab.startsWith("c_"))renderConf();if(curTab==="tax")renderTax();if(curTab==="samp")renderSamp();}
 showTab("company");
 window.addEventListener("beforeunload",e=>{if(S.tb.accounts.length){e.preventDefault();e.returnValue="";}});
 // hooks for scripted testing (no data embedded)
 window.AuditApp={get state(){return S;},loadTBFile:async(ab,n)=>{await loadTBFile(ab,n);},importTB:()=>doImportTB(),loadMappingFile,loadGLFile,addAdj,compute,noteNumbers,materiality,drawSample,evaluate,sampState,openJsonText,validateProject,showTab,render,
-  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,buildFSWorkbook,reportDefaults,buildTBWorkbook,glRecon,get gl(){return GL;}};
+  planIssues,planStatus,population,sampStale,sampCSV,glNotInTb,autoGroup,buildAutoMap,acceptAuto,buildFSWorkbook,reportDefaults,buildTBWorkbook,glRecon,taxCalc,get gl(){return GL;}};
 </script>
 </body>
 </html>
