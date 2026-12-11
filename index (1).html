@@ -81,6 +81,7 @@ a.amt,a.nref{color:inherit;text-decoration:none;border-bottom:1px dotted var(--a
 .stmt .foot,.npage .foot{margin-top:auto;padding-top:24px;text-align:center;line-height:2}
 .stmt .foot .approve{margin-bottom:22px}
 .stmt .sign,.npage .sign{text-align:center}
+.stmt .foot .fnote{margin-top:26px;padding-top:4px;border-top:1px solid #000;text-align:left;line-height:1.6}
 .npage .hd{border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:10px}
 .note{margin-bottom:14px;page-break-inside:avoid;break-inside:avoid}
 .note h3{font-size:13.5px;font-weight:700;margin:12px 0 4px}
@@ -1038,7 +1039,7 @@ function stHead(title,period){return`<div class="hd">${coName()}<br>${esc(tr(tit
 const noteLine=()=>`<div class="after">${tr("หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้")}</div>`;
 function signBlock(){const L=fsSignersList();const one=n=>`<div class="sign" style="margin-top:14px">${tr("ลงชื่อ ................................................ กรรมการ")}<br>( ${n?esc(n):hlPending(tr("[รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม]"))} )</div>`;
   return`${tr("ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ")}${(L.length?L:[""]).map(one).join("")}`;}
-function stFoot(approve){return`<div class="foot">${approve?`<div class="approve">${hlPending(approveText())}</div>`:""}${signBlock()}</div>`;}
+function stFoot(approve,note){return`<div class="foot">${approve?`<div class="approve">${hlPending(approveText())}</div>`:""}${signBlock()}${note?`<div class="fnote">${tr("หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้")}</div>`:""}</div>`;}
 function renderFS(){if(!S.tb.accounts.length){$("#fsSide").innerHTML="";}else renderFSSide();renderFSBody();fsSideStatus();}
 function renderFSBody(){
   if(!S.tb.accounts.length){$("#fsBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';$("#fsCheck").innerHTML="";return;}
@@ -1056,21 +1057,21 @@ function renderFSBody(){
   const lnz=(n,lab,lv)=>(!hz||hasV(n))?ln(n,lab,lv):"";
   const cat=c=>LINES.filter(l=>l.cat===c).map(l=>lnz(l.name)).join("");
   const secH=(c,tl,a,b)=>{const rows=cat(c);return(!rows&&hz)?"":sub(c)+rows+tot(tl,a,b);};
-  const bs1=`<div class="stmt">${stHead("งบฐานะการเงิน",fsAsAt())}<table${NOPY}>${th}<tbody>${head("สินทรัพย์")}${secH("สินทรัพย์หมุนเวียน","รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca)}${secH("สินทรัพย์ไม่หมุนเวียน","รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca)}${tot("รวมสินทรัพย์",st.cur.ta,st.py.ta,"grand")}</tbody></table>${noteLine()}${stFoot(true)}</div>`;
+  const bs1=`<div class="stmt">${stHead("งบฐานะการเงิน",fsAsAt())}<table${NOPY}>${th}<tbody>${head("สินทรัพย์")}${secH("สินทรัพย์หมุนเวียน","รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca)}${secH("สินทรัพย์ไม่หมุนเวียน","รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca)}${tot("รวมสินทรัพย์",st.cur.ta,st.py.ta,"grand")}</tbody></table>${stFoot(true,1)}</div>`;
   const bs2=`<div class="stmt">${stHead("งบฐานะการเงิน (ต่อ)",fsAsAt())}<table${NOPY}>${th}<tbody>${head("หนี้สินและส่วนของผู้ถือหุ้น")}${secH("หนี้สินหมุนเวียน","รวมหนี้สินหมุนเวียน",st.cur.cl,st.py.cl)}${secH("หนี้สินไม่หมุนเวียน","รวมหนี้สินไม่หมุนเวียน",st.cur.ncl,st.py.ncl)}${tot("รวมหนี้สิน",st.cur.tl,st.py.tl)}
    ${sub("ส่วนของผู้ถือหุ้น")}${sub("ทุนจดทะเบียน",2)}<tr><td class="l3">${hlPending(capLabel("reg"))}</td><td></td>${(f=>two(f("cur"),f("py")))(y=>{const v=regCapAmt(y);return v==null?hlPending(PH("ทุนจดทะเบียน","registered capital")):fmt(v);})}</tr>
    ${sub("ทุนที่ออกและชำระแล้ว",2)}${ln(CAP_LINE,hlPending(capLabel("paid")),3)}
    ${sub("กำไร (ขาดทุน) สะสม",1)}<tr><td class="l2">${tr("ยังไม่ได้จัดสรร")}</td><td></td>${two(amt(RE_LINE,st.cur.reEnd),amt(RE_LINE,st.py.reEnd))}</tr>
-   ${tot("รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te)}${tot("รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,"grand")}</tbody></table>${noteLine()}${stFoot(false)}</div>`;
+   ${tot("รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te)}${tot("รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,"grand")}</tbody></table>${stFoot(false,1)}</div>`;
   // งบกำไรขาดทุนตามแบบกระดาษทำการ: รวมรายได้/รวมค่าใช้จ่ายตัวหนามีเส้นบน · กำไรก่อนต้นทุนทางการเงินฯ และก่อนภาษีฯ หัวข้อตัวหนา
   // ต้นทุนทางการเงินและภาษีเงินได้แสดงทุกครั้ง (เป็นศูนย์แสดง "-") · บรรทัดสุดท้าย "กำไร(ขาดทุน) สำหรับปี" ขีดเส้นใต้คู่
   const pl=`<div class="stmt">${stHead("งบกำไรขาดทุน",fsForYear())}<table${NOPY}>${th}<tbody>${head("รายได้")}${cat("รายได้").replace(/class="l2"/g,'class="l1"')}${tot("รวมรายได้",st.cur.rev,st.py.rev,"subb",2)}${head("ค่าใช้จ่าย")}
    ${["ต้นทุนขาย","ต้นทุนการให้บริการ","ค่าใช้จ่ายในการขาย","ค่าใช้จ่ายในการบริหาร","ค่าใช้จ่ายอื่น"].map(n=>lnz(n,null,1)).join("")}${tot("รวมค่าใช้จ่าย",st.cur.exp,st.py.exp,"subb",2)}
-   ${tot("กำไร(ขาดทุน)ก่อนต้นทุนทางการเงินและค่าใช้จ่ายภาษีเงินได้",st.cur.ebit,st.py.ebit,"lb",0)}${ln("ต้นทุนทางการเงิน",null,0)}${tot("กำไร(ขาดทุน)ก่อนค่าใช้จ่ายภาษีเงินได้",st.cur.pbt,st.py.pbt,"lb",0)}${ln("ภาษีเงินได้",null,0)}${tot("กำไร(ขาดทุน) สำหรับปี",st.cur.np,st.py.np,"grand")}</tbody></table>${noteLine()}${stFoot(false)}</div>`;
+   ${tot("กำไร(ขาดทุน)ก่อนต้นทุนทางการเงินและค่าใช้จ่ายภาษีเงินได้",st.cur.ebit,st.py.ebit,"lb",0)}${ln("ต้นทุนทางการเงิน",null,0)}${tot("กำไร(ขาดทุน)ก่อนค่าใช้จ่ายภาษีเงินได้",st.cur.pbt,st.py.pbt,"lb",0)}${ln("ภาษีเงินได้",null,0)}${tot("กำไร(ขาดทุน) สำหรับปี",st.cur.np,st.py.np,"grand")}</tbody></table>${stFoot(false,1)}</div>`;
   const eqRows=firstPeriod()?[[eqIssueLabel(),st.cur.cap,0,""],[eqLabel("np"),0,st.cur.np,""],[eqLabel("close","cur"),st.cur.cap,st.py.reEnd+st.cur.np,"g"]]:[[eqLabel("open","py"),st.py.cap,st.py.reOpen,"b"],[eqLabel("np"),0,st.py.np,""],[eqLabel("close","py"),st.py.cap,st.py.reEnd,"s"],[eqLabel("np"),0,st.cur.np,""],[eqLabel("close","cur"),st.cur.cap,st.py.reEnd+st.cur.np,"g"]];
   const eq=`<div class="stmt">${stHead("งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น",fsForYear())}<table><thead><tr><th></th><th class="u" style="width:118px"><span>${isEN()?"Issued and paid-up<br>share capital":"ทุนเรือนหุ้น<br>ที่ชำระแล้ว"}</span></th><th class="u" style="width:118px"><span>${isEN()?"Retained earnings<br>(deficit)":"กำไร (ขาดทุน)<br>สะสม"}</span></th><th class="u" style="width:118px"><span>${tr("รวม")}</span></th></tr></thead><tbody>
    ${eqRows.map(([l,a,b,t])=>`<tr class="${t==="g"?"grand":(t==="s"?"sub bold":(t==="b"?"bold":""))}"><td class="l0">${esc(l)}</td>${[a,b,a+b].map(v=>`<td class="n">${t==="s"||t==="g"?`<span>${fmt(v)}</span>`:fmt(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
-   ${noteLine()}<p class="small noprint">ยอดยกมาต้นปีของกำไรสะสม = ยอดใน TB ปีเปรียบเทียบ (TB เป็นยอดก่อนปิดบัญชี) · ตรวจ: กำไรสะสมสิ้นปีก่อนตามงบ ${fmt(st.py.reEnd)} เทียบยอดยกมาใน TB ปีปัจจุบัน ${fmt(st.cur.reOpen)} ${Math.abs(st.py.reEnd-st.cur.reOpen)<0.01?'<span class="ok">ตรง</span>':'<span class="bad">ไม่ตรง</span>'}</p>${stFoot(false)}</div>`;
+   ${noteLine()}${stFoot(false)}</div>`;
   $("#fsBody").innerHTML=bs1+bs2+pl+eq;
   const ok=y=>Math.abs(st[y].diff)<0.01;
   $("#fsCheck").innerHTML=`${ok("cur")&&ok("py")?'<span class="ok">✓</span>':'<span class="bad">✗</span>'} ${isEN()?"Total assets = total liabilities and equity":"รวมสินทรัพย์ = รวมหนี้สินและส่วนของผู้ถือหุ้น"}: ${esc(yc)} ${isEN()?"difference":"ผลต่าง"} ${fmt(st.cur.diff)} · ${esc(yp)} ${isEN()?"difference":"ผลต่าง"} ${fmt(st.py.diff)}`;
@@ -1143,11 +1144,12 @@ function buildFSWorkbook(){
   const txt=(sh,t,o={})=>sh.rows.push([T(t,o)]);
   const sumRange=(col,r1,r2)=>r2>=r1?`SUM(${col}${r1}:${col}${r2})`:"0";
   const block=(sh,cat)=>{const r1=sh.rows.length+1;let any=false;for(const l of LINES.filter(l=>l.cat===cat))if(has(l.name)){lineRow(sh,l.name);any=true;}return[r1,sh.rows.length];};
-  const foot=(sh,approve)=>{sh.rows.push([]);txt(sh,"หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้");sh.rows.push([]);
+  const foot=(sh,approve,noteLast)=>{if(!noteLast){sh.rows.push([]);txt(sh,"หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้");}sh.rows.push([]);
     const mid=t=>{sh.merges.push(`A${sh.rows.length+1}:D${sh.rows.length+1}`);sh.rows.push([T(t,{al:"center"})]);};
     if(approve){const r=sh.rows.length+1;sh.merges.push(`A${r}:D${r}`);const row=[T(approveText(),{al:"center",wrap:1})];row.ht=44;sh.rows.push(row);sh.rows.push([]);}
     mid("ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ");sh.rows.push([]);sh.rows.push([]);
-    const SG=fsSignersList();(SG.length?SG:[""]).forEach((nm,i)=>{if(i){sh.rows.push([]);sh.rows.push([]);}mid("ลงชื่อ ................................................ กรรมการ");mid(nm?`( ${nm} )`:"( [รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม] )");});};
+    const SG=fsSignersList();(SG.length?SG:[""]).forEach((nm,i)=>{if(i){sh.rows.push([]);sh.rows.push([]);}mid("ลงชื่อ ................................................ กรรมการ");mid(nm?`( ${nm} )`:"( [รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม] )");});
+    if(noteLast){sh.rows.push([]);const B={top:1};sh.rows.push([T("หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้",B),T("",B),T("",B),T("",B)]);}};
   // ---- งบกำไรขาดทุน (สร้างก่อน เพราะงบฐานะการเงินอ้างกำไรสุทธิ) ----
   const pl=fsSheet(SN.pl);head(pl,"งบกำไรขาดทุน",fsForYear());colHead(pl);
   txt(pl,"รายได้",{b:1});let a1=pl.rows.length+1;for(const l of LINES.filter(l=>l.cat==="รายได้"))if(has(l.name))lineRow(pl,l.name,null,1);
@@ -1159,7 +1161,7 @@ function buildFSWorkbook(){
   const rPbt=totRow(pl,"กำไร(ขาดทุน)ก่อนค่าใช้จ่ายภาษีเงินได้",st.cur.pbt,st.py.pbt,mn("C",rEbit,rFc),mn("D",rEbit,rFc),"bold");
   const rTax=lineRow(pl,"ภาษีเงินได้",null,0);
   const rNp=totRow(pl,"กำไร(ขาดทุน) สำหรับปี",st.cur.np,st.py.np,mn("C",rPbt,rTax),mn("D",rPbt,rTax),"grand");
-  foot(pl,false);
+  foot(pl,false,1);
   const NP=y=>`${q(SN.pl)}!${y==="cur"?"C":"D"}${rNp}`;
   // ---- งบฐานะการเงิน ----
   const bs=fsSheet(SN.bs);bs.active=true;head(bs,"งบฐานะการเงิน",fsAsAt());colHead(bs);
@@ -1169,7 +1171,7 @@ function buildFSWorkbook(){
   txt(bs,"สินทรัพย์",{b:1});const rCA=secX("สินทรัพย์หมุนเวียน","รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca);
   const rNCA=secX("สินทรัพย์ไม่หมุนเวียน","รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca);
   const rTA=totRow(bs,"รวมสินทรัพย์",st.cur.ta,st.py.ta,addF("C",[rCA,rNCA]),addF("D",[rCA,rNCA]),"grand");
-  foot(bs,true);bs.breaks.push(bs.rows.length);
+  foot(bs,true,1);bs.breaks.push(bs.rows.length);
   head(bs,"งบฐานะการเงิน (ต่อ)",fsAsAt());colHead(bs);
   txt(bs,"หนี้สินและส่วนของผู้ถือหุ้น",{b:1});const rCL=secX("หนี้สินหมุนเวียน","รวมหนี้สินหมุนเวียน",st.cur.cl,st.py.cl);
   const rNCL=secX("หนี้สินไม่หมุนเวียน","รวมหนี้สินไม่หมุนเวียน",st.cur.ncl,st.py.ncl);
@@ -1182,7 +1184,7 @@ function buildFSWorkbook(){
   bs.rows.push([T("ยังไม่ได้จัดสรร",{ind:2}),null,N(st.cur.reEnd,`-${sumif(RE_LINE,"F")}+${NP("cur")}`),N(st.py.reEnd,`-${sumif(RE_LINE,"I")}+${NP("py")}`)]);const rRE=bs.rows.length;
   const rTE=totRow(bs,"รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te,`C${rCap}+C${rRE}`,`D${rCap}+D${rRE}`);
   const rTLE=totRow(bs,"รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,`C${rTL}+C${rTE}`,`D${rTL}+D${rTE}`,"grand");
-  foot(bs,false);
+  foot(bs,false,1);
   // ---- งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น ----
   const eq=fsSheet(SN.eq);eq.cols=[52,17,17,17];eq.hideCols=[];head(eq,"งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น",fsForYear());
   const hr=[null,...(EN?["Issued and paid-up\nshare capital","Retained earnings\n(deficit)","Total"]:["ทุนเรือนหุ้น\nที่ชำระแล้ว","กำไร (ขาดทุน)\nสะสม","รวม"]).map(t=>T(t,{b:1,al:"center",bot:"thin",wrap:1,va:"bottom"}))];hr.ht=44;eq.rows.push(hr);
