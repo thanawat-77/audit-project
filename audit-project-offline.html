@@ -1094,21 +1094,23 @@ function renderFSBody(){
   if(!S.tb.accounts.length){$("#fsBody").innerHTML='<div class="card small">ยังไม่ได้นำเข้า TB</div>';$("#fsCheck").innerHTML="";return;}
   const C=compute(),L=C.lines,st=C.st,NN=noteNumbers().map;
   const yc=yFS("cur"),yp=yFS("py");
-  const th=`<thead><tr><th></th><th class="u" style="width:64px"><span>${tr("หมายเหตุ")}</span></th><th class="u" style="width:118px"><span>${esc(yc)}</span></th><th class="u" style="width:118px"><span>${esc(yp)}</span></th></tr></thead>`;
+  // งบปีแรก: คอลัมน์ที่ 3 เว้นว่าง ยอดปีนี้อยู่คอลัมน์ขวาสุด (ชิดขอบขวาเหมือนแบบงบ) ไม่ใช่ติดคอลัมน์หมายเหตุ
+  const FP=firstPeriod(),two=(a,b)=>FP?`<td class="n"></td><td class="n">${a}</td>`:`<td class="n">${a}</td><td class="n">${b}</td>`;
+  const th=`<thead><tr><th></th><th class="u" style="width:64px"><span>${tr("หมายเหตุ")}</span></th>${FP?`<th style="width:118px"></th><th class="u" style="width:118px"><span>${esc(yc)}</span></th>`:`<th class="u" style="width:118px"><span>${esc(yc)}</span></th><th class="u" style="width:118px"><span>${esc(yp)}</span></th>`}</tr></thead>`;
   const amt=(n,v)=>`<a class="amt" data-lead="${esc(n)}">${fmt(v)}</a>`;
-  const ln=(n,lab,lv=2)=>{const no=NN[n];return`<tr><td class="l${lv}">${lab?lab:esc(tr(n))}</td><td class="nt">${no?`<a class="nref" data-note="${no}">${no}</a>`:""}</td><td class="n">${amt(n,shown(n,L.cur[n]))}</td><td class="n">${amt(n,shown(n,L.py[n]))}</td></tr>`;};
-  const tot=(lab,a,b,kind="sub",lv=1)=>`<tr class="${kind}"><td class="l${kind==="grand"||kind==="bold"?0:lv}">${esc(tr(lab))}</td><td></td><td class="n"><span>${fmt(a)}</span></td><td class="n"><span>${fmt(b)}</span></td></tr>`;
+  const ln=(n,lab,lv=2)=>{const no=NN[n];return`<tr><td class="l${lv}">${lab?lab:esc(tr(n))}</td><td class="nt">${no?`<a class="nref" data-note="${no}">${no}</a>`:""}</td>${two(amt(n,shown(n,L.cur[n])),amt(n,shown(n,L.py[n])))}</tr>`;};
+  const tot=(lab,a,b,kind="sub",lv=1)=>`<tr class="${kind}"><td class="l${kind==="grand"||kind==="bold"?0:lv}">${esc(tr(lab))}</td><td></td>${two(`<span>${fmt(a)}</span>`,`<span>${fmt(b)}</span>`)}</tr>`;
   const head=t=>`<tr class="h"><td class="l0" colspan="4">${esc(tr(t))}</td></tr>`;
   const sub=(t,lv=0)=>`<tr><td class="l${lv}" colspan="4">${esc(tr(t))}</td></tr>`;
-  const hz=hideZero(),NOPY=firstPeriod()?' class="nopy"':"",hasV=n=>Math.abs(shown(n,L.cur[n])||0)>0.004||Math.abs(shown(n,L.py[n])||0)>0.004;
+  const hz=hideZero(),NOPY="",hasV=n=>Math.abs(shown(n,L.cur[n])||0)>0.004||Math.abs(shown(n,L.py[n])||0)>0.004;
   const lnz=(n,lab,lv)=>(!hz||hasV(n))?ln(n,lab,lv):"";
   const cat=c=>LINES.filter(l=>l.cat===c).map(l=>lnz(l.name)).join("");
   const secH=(c,tl,a,b)=>{const rows=cat(c);return(!rows&&hz)?"":sub(c)+rows+tot(tl,a,b);};
   const bs1=`<div class="stmt">${stHead("งบฐานะการเงิน",fsAsAt())}<table${NOPY}>${th}<tbody>${head("สินทรัพย์")}${secH("สินทรัพย์หมุนเวียน","รวมสินทรัพย์หมุนเวียน",st.cur.ca,st.py.ca)}${secH("สินทรัพย์ไม่หมุนเวียน","รวมสินทรัพย์ไม่หมุนเวียน",st.cur.nca,st.py.nca)}${tot("รวมสินทรัพย์",st.cur.ta,st.py.ta,"grand")}</tbody></table>${noteLine()}${stFoot(true)}</div>`;
   const bs2=`<div class="stmt">${stHead("งบฐานะการเงิน (ต่อ)",fsAsAt())}<table${NOPY}>${th}<tbody>${head("หนี้สินและส่วนของผู้ถือหุ้น")}${secH("หนี้สินหมุนเวียน","รวมหนี้สินหมุนเวียน",st.cur.cl,st.py.cl)}${secH("หนี้สินไม่หมุนเวียน","รวมหนี้สินไม่หมุนเวียน",st.cur.ncl,st.py.ncl)}${tot("รวมหนี้สิน",st.cur.tl,st.py.tl)}
-   ${sub("ส่วนของผู้ถือหุ้น")}${sub("ทุนจดทะเบียน",2)}<tr><td class="l3">${hlPending(capLabel("reg"))}</td><td></td>${["cur","py"].map(y=>{const v=regCapAmt(y);return`<td class="n">${v==null?hlPending(PH("ทุนจดทะเบียน","registered capital")):fmt(v)}</td>`;}).join("")}</tr>
+   ${sub("ส่วนของผู้ถือหุ้น")}${sub("ทุนจดทะเบียน",2)}<tr><td class="l3">${hlPending(capLabel("reg"))}</td><td></td>${(f=>two(f("cur"),f("py")))(y=>{const v=regCapAmt(y);return v==null?hlPending(PH("ทุนจดทะเบียน","registered capital")):fmt(v);})}</tr>
    ${sub("ทุนที่ออกและชำระแล้ว",2)}${ln(CAP_LINE,hlPending(capLabel("paid")),3)}
-   ${sub("กำไร (ขาดทุน) สะสม",1)}<tr><td class="l2">${tr("ยังไม่ได้จัดสรร")}</td><td></td><td class="n">${amt(RE_LINE,st.cur.reEnd)}</td><td class="n">${amt(RE_LINE,st.py.reEnd)}</td></tr>
+   ${sub("กำไร (ขาดทุน) สะสม",1)}<tr><td class="l2">${tr("ยังไม่ได้จัดสรร")}</td><td></td>${two(amt(RE_LINE,st.cur.reEnd),amt(RE_LINE,st.py.reEnd))}</tr>
    ${tot("รวมส่วนของผู้ถือหุ้น",st.cur.te,st.py.te)}${tot("รวมหนี้สินและส่วนของผู้ถือหุ้น",st.cur.tle,st.py.tle,"grand")}</tbody></table>${noteLine()}${stFoot(false)}</div>`;
   const pl=`<div class="stmt">${stHead("งบกำไรขาดทุน",fsForYear())}<table${NOPY}>${th}<tbody>${head("รายได้")}${cat("รายได้").replace(/class="l2"/g,'class="l1"')}${tot("รวมรายได้",st.cur.rev,st.py.rev,"sub",2)}${head("ค่าใช้จ่าย")}
    ${["ต้นทุนขาย","ต้นทุนการให้บริการ","ค่าใช้จ่ายในการขาย","ค่าใช้จ่ายในการบริหาร","ค่าใช้จ่ายอื่น"].map(n=>lnz(n,null,1)).join("")}${tot("รวมค่าใช้จ่าย",st.cur.exp,st.py.exp,"sub",2)}
@@ -1179,7 +1181,7 @@ function buildFSWorkbook(){
   const lineF=(n,col)=>{let b=sumif(n,col);if(n==="รายได้อื่น")b=`(${b}+MIN(${sumif(NET_LINE,col)},0))`;if(n==="ค่าใช้จ่ายในการบริหาร")b=`(${b}+MAX(${sumif(NET_LINE,col)},0))`;return(LINES.find(l=>l.name===n).nat==="C"?"-":"")+b;};
   const has=n=>Math.abs(L.cur[n]||0)>0.004||Math.abs(L.py[n]||0)>0.004;
   const co=coNameRaw();
-  const fsSheet=name=>({name,rows:[],merges:[],cols:[58,10,17,17],breaks:[],printCols:"D",hideCols:firstPeriod()?[3]:[]});const hz=hideZero();
+  const fsSheet=name=>({name,rows:[],merges:[],cols:firstPeriod()?[58,27,17,17]:[58,10,17,17],breaks:[],printCols:"D",hideCols:firstPeriod()?[3]:[]});const hz=hideZero();
   const head=(sh,title,period)=>{for(const t of [co,title,period]){sh.merges.push(`A${sh.rows.length+1}:D${sh.rows.length+1}`);sh.rows.push([T(t,{b:1,al:"center"})]);}
     sh.rows.push([]);sh.rows.push([null,null,null,T("หน่วย : บาท",{b:1,al:"right"})]);};
   const colHead=sh=>{const r=[null,T("หมายเหตุ",{b:1,al:"center",bot:"thin"}),T(yc,{b:1,al:"center",bot:"thin"}),T(yp,{b:1,al:"center",bot:"thin"})];sh.rows.push(r);};
@@ -1352,6 +1354,8 @@ function renderNotesBody(){
 function countPending(warn){const n=($("#notesBody").innerText.match(PEND_RE)||[]).length;$("#pendCount").innerHTML=`<span class="badge" style="background:#fff3a3">${isEN()?"[Pending]":"[รอข้อมูล]"} ค้าง ${n} จุด</span>${warn&&warn.length?` <span class="bad">ยอดหมายเหตุไม่เท่างบ: ข้อ ${warn.join(", ")}</span>`:(warn?' <span class="ok">ยอดรวมทุกตารางเท่ายอดในงบ</span>':"")}`;}
 $("#btnResetNotes").onclick=()=>{const en=isEN();for(const k of Object.keys(S.notesText))if(k.startsWith("en:")===en)delete S.notesText[k];if(en)S.acctEn={};renderNotes();};
 document.addEventListener("change",e=>{if(e.target.classList&&e.target.classList.contains("langSel")){S.lang=e.target.value==="en"?"en":"th";render();}});
+// ช่องงบปีแรกในหน้ารายงานผู้สอบ (ค่าเดียวกับหน้างบการเงิน)
+document.addEventListener("change",e=>{const el=e.target;if(el.closest&&el.closest("#rptFP")&&el.dataset&&el.dataset.src){sideObj(el.dataset.src)[el.dataset.k]=el.type==="checkbox"?el.checked:el.value;renderReport();}});
 
 /* ---------------- Planning ---------------- */
 function benchmarks(){const C=compute(),s=C.st.cur;return{"รายได้":s.rev,"กำไรก่อนภาษี":s.pbt,"สินทรัพย์รวม":s.ta,"ส่วนของผู้ถือหุ้น":s.te};}
@@ -1583,13 +1587,13 @@ function rptOpinion(){const o=S.report.opinion;return OPINIONS.some(x=>x[0]===o)
 function rptKey(k){const op=rptOpinion();return(isEN()?"en:":"")+(RPT_OPDEP.includes(k)&&op!=="unmod"?op+":":"")+k;}
 function reportDefaults(){return isEN()?reportDefaultsEN():reportDefaultsTH();}
 function reportDefaultsTH(){
-  const op=rptOpinion(),co=S.company.name||P_("ชื่อบริษัท"),ed=S.company.yearEnd?thDate(S.company.yearEnd):P_("วันสิ้นรอบบัญชี");
-  const pp=periodPhrase(thDate,false);
+  const op=rptOpinion(),co=S.company.name||P_("ชื่อบริษัท"),ed=S.company.yearEnd?lDate(S.company.yearEnd,""):P_("วันสิ้นรอบบัญชี");
+  const pp=periodPhrase(d=>lDate(d,""),false);
   const scope=`ซึ่งประกอบด้วยงบฐานะการเงิน ณ วันที่ ${ed} งบกำไรขาดทุน และงบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น ${pp?`สำหรับ${pp} และหมายเหตุ`:"สำหรับปีสิ้นสุดวันเดียวกันและหมายเหตุ"}ประกอบงบการเงินรวมถึงหมายเหตุสรุปนโยบายการบัญชีที่สำคัญ`;
   const fair=`แสดงฐานะการเงินของ${co} ณ วันที่ ${ed} และผลการดำเนินงาน${pp?`สำหรับ${pp}`:"สำหรับปีสิ้นสุดวันเดียวกัน"} โดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ`;
   const basisFor=t=>`ข้าพเจ้าได้ปฏิบัติงานตรวจสอบตามมาตรฐานการสอบบัญชี ความรับผิดชอบของข้าพเจ้าได้กล่าวไว้ในส่วนของความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงินในรายงานของข้าพเจ้า ข้าพเจ้ามีความเป็นอิสระจากบริษัทตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี รวมถึง มาตรฐานเรื่องความเป็นอิสระที่กำหนดโดยสภาวิชาชีพบัญชี (ประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี) ในส่วนที่เกี่ยวข้องกับการตรวจสอบงบการเงิน และข้าพเจ้าได้ปฏิบัติตามความรับผิดชอบด้านจรรยาบรรณอื่นๆ ตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี ข้าพเจ้าเชื่อว่าหลักฐานการสอบบัญชีที่ข้าพเจ้าได้รับเพียงพอและเหมาะสมเพื่อใช้เป็นเกณฑ์ใน${t}ของข้าพเจ้า`;
   const D={
-  cv1:co,cv2:"รายงาน และ งบการเงิน",cv3:"วันที่ "+ed,
+  cv1:co,cv2:"รายงาน และ งบการเงิน",cv3:"วันที่ "+(S.company.yearEnd?thDate(S.company.yearEnd):ed),
   title:"รายงานของผู้สอบบัญชีรับอนุญาต",
   to:`เสนอ ผู้ถือหุ้นของ${co}`,
   hOp:"ความเห็น",
@@ -1676,7 +1680,7 @@ function rptLogo(){return S.report.logo?`<img class="rlogo" src="${esc(S.report.
 function renderReportPages(){
   const R=S.report,EN=isEN(),D=reportDefaults(),op=rptOpinion(),lg=rptLogo(),P=EN?(t=>`[Pending: ${t}]`):P_;
   const pv=(v,th,en)=>v?esc(v):hlPending(P(EN?en:th));
-  const rd=R.date?fsDate(R.date):P(EN?"report date":"วันที่ในรายงาน");
+  const rd=R.date?(EN?fsDate(R.date):lDate(R.date,"")):P(EN?"report date":"วันที่ในรายงาน");
   const pg=(body,cls="")=>`<div class="rpage${EN?" en":""}${cls}">${body}</div>`;
   const sig=tight=>`<div class="rsig${tight?" tight":""}">${pv(R.auditor,"ชื่อผู้สอบบัญชี","auditor name")}<br>${esc(D.sigCpa)} ${pv(R.cpa,"เลขทะเบียน","registration no.")}<br><br>${pv(R.firm,"ชื่อสำนักงานสอบบัญชี","audit firm")}<br>${pv(R.city,"จังหวัดที่ลงนาม","city")}${EN?",":":"} ${hlPending(rd)}</div>`;
   const bul=["b1","b2","b3","b4","b5"].map(k=>rptPara(k,"bl")).join("");
@@ -1697,6 +1701,7 @@ function renderReport(){
    <div class="row" style="margin-bottom:10px"><label>ประเภทความเห็น<select id="rptOpinion">${OPINIONS.map(([v,th,en])=>`<option value="${v}" ${rptOpinion()===v?"selected":""}>${th} (${en})</option>`).join("")}</select></label>
     <label class="langlbl">ภาษา / Language <select class="langSel"><option value="th" ${isEN()?"":"selected"}>ไทย</option><option value="en" ${isEN()?"selected":""}>English</option></select></label>
     <span class="small">ภาษาเชื่อมกับงบการเงิน หมายเหตุ และไฟล์ Excel: เปลี่ยนที่ใดก็เปลี่ยนทั้งหมด</span></div>
+   <div class="row" id="rptFP" style="margin-bottom:10px;align-items:flex-end">${sideF("fs","firstPeriod","<b>งบปีแรก</b> (ถ้อยคำ “สำหรับงวดตั้งแต่วันที่ ... (วันที่จดทะเบียน) สิ้นสุดวันที่ ...”)","checkbox")}${sideF("fs","periodStart","วันที่จดทะเบียน / วันเริ่มงวด","date")}<span class="small">ตั้งค่าเดียวกับหน้างบการเงิน · ถ้าเคยแก้ข้อความย่อหน้าความเห็นเองแล้ว ให้กดคืนข้อความมาตรฐานของย่อหน้านั้น</span></div>
    <div class="grid2">${f("auditor","ชื่อผู้สอบบัญชี","เช่น นายสมชาย ใจดี")}${f("cpa","ผู้สอบบัญชีรับอนุญาตเลขที่","เช่น 1234")}${f("firm","ชื่อสำนักงาน (บรรทัดลงนาม)","เช่น บริษัท ... จำกัด")}${f("city","จังหวัดที่ลงนาม","เช่น กรุงเทพมหานคร")}${f("date","วันที่ในรายงาน","","date")}
     <label>โลโก้สำนักงาน (PNG/JPG)<span class="row" style="align-items:center">${R.logo?`<img src="${esc(R.logo)}" style="height:34px;border:1px solid var(--line)">`:""}<input id="rptLogo" type="file" accept="image/png,image/jpeg">${R.logo?'<button class="sec" id="rptLogoDel" type="button">ลบโลโก้</button>':""}</span></label>
     <label>หัวกระดาษหน้าแรก ภาษาอังกฤษ (บรรทัดแรกตัวหนา)<textarea data-rf="headEn" rows="5" placeholder="ชื่อสำนักงาน&#10;ที่อยู่&#10;อีเมล / โทรศัพท์">${esc(R.headEn)}</textarea></label>
