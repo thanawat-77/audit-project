@@ -624,16 +624,37 @@ function sheetFileError(ab,name){
   if((ext==="xlsx"||ext==="xlsm")&&!zip)return`ไฟล์ "${name}" ใช้นามสกุล .${ext} แต่เนื้อไฟล์ไม่ใช่ Excel (อาจเป็นไฟล์ชนิดอื่นที่ถูกเปลี่ยนชื่อ) · กรุณาเปิดใน Excel แล้ว Save As เป็น .xlsx ใหม่`;
   if(!zip&&!ole&&b.some(x=>x===0))return`ไฟล์ "${name}" ไม่ใช่ตารางข้อมูลที่อ่านได้ · กรุณาใช้ไฟล์ Excel (.xlsx/.xls) หรือ .csv`;
   return"";}
+// อ่านไฟล์เป็น Workbook · ไฟล์ข้อความ (CSV) ต้องถอดรหัสตัวอักษรเองก่อน เพราะโปรแกรมบัญชีไทย (เช่น Express) export CSV เป็น TIS-620/Windows-874 ไม่ใช่ UTF-8
+// ลำดับ: BOM → UTF-8 (เข้มงวด) → Windows-874 · textOpts ใช้เฉพาะไฟล์ข้อความ (เช่น raw:true กันรหัสบัญชี 1410-03 ถูกแปลงเป็นวันที่)
+function decodeText(ab){const u=new Uint8Array(ab);
+  if(u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF)return new TextDecoder("utf-8").decode(u.subarray(3));
+  if(u[0]===0xFF&&u[1]===0xFE)return new TextDecoder("utf-16le").decode(u.subarray(2));
+  if(u[0]===0xFE&&u[1]===0xFF)return new TextDecoder("utf-16be").decode(u.subarray(2));
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(u);}catch(e){return new TextDecoder("windows-874").decode(u);}}
+function readWB(ab,opts,textOpts){const b=new Uint8Array(ab.slice(0,4));
+  const bin=(b[0]===0x50&&b[1]===0x4B)||(b[0]===0xD0&&b[1]===0xCF&&b[2]===0x11&&b[3]===0xE0);
+  return bin?XLSX.read(ab,Object.assign({type:"array"},opts||{})):XLSX.read(decodeText(ab),Object.assign({type:"string"},opts||{},textOpts||{}));}
 async function loadTBFile(ab,name){
   const fe=sheetFileError(ab,name);if(fe){tbWB=null;$("#tbSetup").innerHTML=`<div class="msg bad">${esc(fe)}</div>`;banner(esc(fe),"bad",0);return;}
-  tbWB=XLSX.read(ab,{type:"array",cellDates:true});tbFileName=name;
+  tbWB=readWB(ab,{cellDates:true},{raw:true});tbFileName=name;
   const years=tbWB.SheetNames.filter(n=>/^\d{4}$/.test(n.trim())).sort((a,b)=>b-a);
   const cur=years[0]||tbWB.SheetNames[0], py=years[1]||"";
   renderTBSetup(cur,py);
 }
 function sheetRows(n){return XLSX.utils.sheet_to_json(tbWB.Sheets[n],{header:1,raw:true,defval:""});}
-function headerIdx(rows){for(let i=0;i<Math.min(rows.length,15);i++){const c=rows[i].filter(v=>typeof v==="string"&&v.trim()).length;if(c>=2)return i;}return 0;}
-function guess(h,re){const i=h.findIndex(x=>re.test(String(x)));return i;}
+// หาแถวหัวตาราง: ให้คะแนนแถวที่มีคำหัวคอลัมน์มากที่สุด (รองรับรายงานที่มีหัวรายงานหลายบรรทัด และหัวตาราง 2 ชั้น เช่น Express)
+const HDR_RE=/เลขที่บัญชี|รหัส|ชื่อ|เดบิ[ตท]|เครดิต|ยอด|debit|credit|account|code|name|balance/i;
+function headerIdx(rows){let best=-1,bs=0;
+  for(let i=0;i<Math.min(rows.length,20);i++){const s=rows[i].filter(v=>typeof v==="string"&&HDR_RE.test(v)).length;if(s>bs){bs=s;best=i;}}
+  if(best>=0&&bs>=2)return best;
+  for(let i=0;i<Math.min(rows.length,15);i++){const c=rows[i].filter(v=>typeof v==="string"&&v.trim()).length;if(c>=2)return i;}return 0;}
+// ชื่อคอลัมน์: ถ้าแถวบนเป็นหัวกลุ่ม (เช่น ยอดยกมา / ยอดเคลื่อนไหว / ยอดคงเหลือ) เอามาต่อหน้า เป็น "ยอดคงเหลือ เดบิท"
+function headerLabels(rows,hi){const h=(rows[hi]||[]).map(v=>String(v??"").trim());const p=hi>0?rows[hi-1]||[]:[];
+  const pt=p.map(v=>typeof v==="string"?v.trim():"");if(pt.filter(Boolean).length<2)return h;
+  let last="";const n=Math.max(h.length,pt.length),out=[];for(let j=0;j<n;j++){if(pt[j])last=pt[j];const c=h[j]||"";out.push(last&&c?last+" "+c:(c||last));}return out;}
+function guess(h,re,pref){const c=h.map((x,i)=>re.test(String(x))?i:-1).filter(i=>i>=0);if(!c.length)return -1;
+  if(pref){const p=c.find(i=>pref.test(String(h[i])));if(p!==undefined)return p;}
+  const q=c.find(i=>!/ยกมา|เคลื่อนไหว|opening|beginning|movement/i.test(String(h[i])));return q!==undefined?q:c[0];}
 function renderTBSetup(cur,py){
   const opts=(sel)=>tbWB.SheetNames.map(n=>`<option ${n===sel?"selected":""}>${esc(n)}</option>`).join("");
   $("#tbSetup").innerHTML=`<div class="row" style="margin-top:8px">
@@ -645,8 +666,8 @@ function renderTBSetup(cur,py){
 }
 function colSel(id,h,def,allowNone){return`<label>${id.label}<select id="${id.id}">${allowNone?'<option value="-1">(ไม่ใช้)</option>':""}${h.map((x,i)=>`<option value="${i}" ${i===def?"selected":""}>${esc(x||("คอลัมน์ "+(i+1)))}</option>`).join("")}</select></label>`;}
 function renderTBCols(){
-  const rows=sheetRows($("#tbCur").value);const hi=headerIdx(rows);const h=rows[hi]||[];
-  const gc=guess(h,/เลขที่บัญชี|รหัส|code/i),gn=guess(h,/ชื่อ|name/i),gd=guess(h,/เดบิต|debit|dr\b/i),gk=guess(h,/เครดิต|credit|cr\b/i);
+  const rows=sheetRows($("#tbCur").value);const hi=headerIdx(rows);const h=headerLabels(rows,hi);const BAL=/คงเหลือ|ยกไป|closing|ending/i;
+  const gc=guess(h,/เลขที่บัญชี|รหัส|code/i),gn=guess(h,/ชื่อ|name/i),gd=guess(h,/เดบิ[ตท]|debit|dr\b/i,BAL),gk=guess(h,/เครดิต|credit|cr\b/i,BAL);
   $("#tbCols").innerHTML=`<p class="small">แถวหัวตาราง: แถวที่ ${hi+1} · ตรวจและเลือกคอลัมน์ให้ถูกต้องก่อนนำเข้า (ยอด = เดบิต − เครดิต หรือใช้คอลัมน์ยอดเดียว)</p><div class="row">
    ${colSel({id:"cCode",label:"รหัสบัญชี"},h,gc)}${colSel({id:"cName",label:"ชื่อบัญชี"},h,gn)}
    ${colSel({id:"cDr",label:"เดบิต"},h,gd,true)}${colSel({id:"cCr",label:"เครดิต"},h,gk,true)}${colSel({id:"cAmt",label:"หรือ คอลัมน์ยอดเดียว"},h,-1,true)}</div>`;
@@ -654,10 +675,12 @@ function renderTBCols(){
 }
 function readTB(sheet){
   const rows=sheetRows(sheet);const hi=headerIdx(rows);const c=+$("#cCode").value,n=+$("#cName").value,d=+$("#cDr").value,k=+$("#cCr").value,m=+$("#cAmt").value;
-  const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[c]??"").trim();if(!code)continue;
+  const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[c]??"").trim();if(!isAcctCode(code))continue;
     const amt=m>=0?num(r[m]):(d>=0?num(r[d]):0)-(k>=0?num(r[k]):0);out.push({code,name:String(r[n]??"").trim(),amt:r2(amt),row:i+1});}
   return out;
 }
+// ข้ามบรรทัดที่ไม่ใช่บัญชี: ว่าง, เส้นคั่น ---- ====, ยอดรวม, ">>>> จบรายงาน <<<<"
+function isAcctCode(code){return !!code&&/[0-9A-Za-zก-๙]/.test(code)&&!/^[-=_>*<.#]/.test(code)&&!/^(รวม|ยอดรวม|total|grand total)|จบรายงาน|end of report/i.test(code);}
 function renderTBPrev(){const rows=readTB($("#tbCur").value).slice(0,8);
   $("#tbPrev").innerHTML=`<p class="small">ตัวอย่าง 8 แถวแรกของชีต ${esc($("#tbCur").value)}</p><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">ยอด</th></tr>${rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${fmt(r.amt)}</td></tr>`).join("")}</table>`;}
 function doImportTB(){
@@ -719,7 +742,7 @@ function acceptAuto(codes){for(const c of codes){const g=S.autoMap[c];if(g){S.ma
 $("#fileMap").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;loadMappingFile(await f.arrayBuffer(),f.name);e.target.value="";});
 function loadMappingFile(ab,name){
   const fe=sheetFileError(ab,name);if(fe){$("#mapResult").innerHTML=`<div class="msg bad">${esc(fe)}</div>`;return;}
-  const wb=XLSX.read(ab,{type:"array"});const sn=wb.SheetNames.find(n=>/mapping/i.test(n))||wb.SheetNames[0];
+  const wb=readWB(ab,{},{raw:true});const sn=wb.SheetNames.find(n=>/mapping/i.test(n))||wb.SheetNames[0];
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:""});
   let hi=rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>String(v).trim()==="รายการในงบ"));
   if(hi<0){$("#mapResult").innerHTML=`<div class="msg bad">ไม่พบคอลัมน์ "รหัสบัญชี" และ "รายการในงบ" ในชีต ${esc(sn)}</div>`;return;}
@@ -1314,7 +1337,7 @@ function renderPlan(){
 /* ---------------- Sampling ---------------- */
 const SIDES={dr:"ด้านเดบิต (ยอดบวก)",cr:"ด้านเครดิต (ยอดลบ)",abs:"ทั้งสองด้าน (ค่าสัมบูรณ์)"};
 function glHeaderIdx(rows){return rows.findIndex(r=>r.some(v=>String(v).trim()==="รหัสบัญชี")&&r.some(v=>/Dr\.?\s*\(Cr\.?\)/i.test(String(v))));}
-function loadGLFile(ab,name){const fe=sheetFileError(ab,name);if(fe){banner(esc(fe),"bad",0);return;}const wb=XLSX.read(ab,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
+function loadGLFile(ab,name){const fe=sheetFileError(ab,name);if(fe){banner(esc(fe),"bad",0);return;}const wb=readWB(ab,{cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
   const hi=glHeaderIdx(rows);if(hi<0){banner("ไม่พบหัวคอลัมน์ รหัสบัญชี และ Dr.(Cr.) ในไฟล์ GL","bad");return;}
   const h=rows[hi].map(v=>String(v).trim());const ix=k=>h.findIndex(x=>x===k);const iD=ix("วันที่"),iN=ix("เลขที่เอกสาร"),iC=ix("รหัสบัญชี"),iA=ix("ชื่อบัญชี"),iR=ix("รายละเอียด"),iV=h.findIndex(x=>/Dr\.?\s*\(Cr\.?\)/i.test(x));
   const out=[];for(let i=hi+1;i<rows.length;i++){const r=rows[i];const code=String(r[iC]??"").trim();if(!code)continue;const d=r[iD];
